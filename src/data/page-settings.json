@@ -1,0 +1,22 @@
+{
+  "paperSize": "A4",
+  "width": 794,
+  "height": 1123,
+  "unit": "px",
+  "orientation": "portrait",
+  "margin": { "top": 40, "right": 40, "bottom": 40, "left": 40 },
+  "showGrid": true,
+  "showRulers": true,
+  "snapToGrid": true,
+  "snapToObjects": true,
+  "gridSize": 10,
+  "sizes": {
+    "A4": { "width": 794, "height": 1123, "label": "A4 (210 × 297 mm)" },
+    "A5": { "width": 559, "height": 794, "label": "A5 (148 × 210 mm)" },
+    "Letter": { "width": 816, "height": 1056, "label": "Letter (8.5 × 11 in)" },
+    "Legal": { "width": 816, "height": 1344, "label": "Legal (8.5 × 14 in)" },
+    "Thermal80": { "width": 302, "height": 600, "label": "Thermal 80mm" },
+    "Thermal58": { "width": 219, "height": 600, "label": "Thermal 58mm" },
+    "Custom": { "width": 794, "height": 1123, "label": "Custom" }
+  }
+}

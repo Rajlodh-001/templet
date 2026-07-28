@@ -1,0 +1,254 @@
+{
+  "variables": [
+    {
+      "id": "var-logo",
+      "key": "logo",
+      "label": "LOGO",
+      "category": "Branding",
+      "handlebars": "{{pdf.logo}}",
+      "defaultType": "logo",
+      "defaultWidth": 140,
+      "defaultHeight": 60
+    },
+    {
+      "id": "var-documentNumber",
+      "key": "documentNumber",
+      "label": "Document Number",
+      "category": "Document",
+      "handlebars": "{{pdf.documentNumber}}",
+      "defaultType": "variable",
+      "defaultWidth": 200,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-documentTitle",
+      "key": "documentTitle",
+      "label": "Document Title",
+      "category": "Document",
+      "handlebars": "{{pdf.documentTitle}}",
+      "defaultType": "variable",
+      "defaultWidth": 240,
+      "defaultHeight": 32
+    },
+    {
+      "id": "var-issueDate",
+      "key": "issueDate",
+      "label": "Issue Date",
+      "category": "Document",
+      "handlebars": "{{pdf.issueDate}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-dueDate",
+      "key": "dueDate",
+      "label": "Due Date",
+      "category": "Document",
+      "handlebars": "{{pdf.dueDate}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-sender-name",
+      "key": "sender.name",
+      "label": "Sender Name",
+      "category": "Sender",
+      "handlebars": "{{pdf.sender.name}}",
+      "defaultType": "variable",
+      "defaultWidth": 220,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-sender-address",
+      "key": "sender.address",
+      "label": "Sender Address",
+      "category": "Sender",
+      "handlebars": "{{pdf.sender.address}}",
+      "defaultType": "variable",
+      "defaultWidth": 260,
+      "defaultHeight": 48
+    },
+    {
+      "id": "var-sender-phone",
+      "key": "sender.phone",
+      "label": "Sender Phone",
+      "category": "Sender",
+      "handlebars": "{{pdf.sender.phone}}",
+      "defaultType": "variable",
+      "defaultWidth": 180,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-sender-email",
+      "key": "sender.email",
+      "label": "Sender Email",
+      "category": "Sender",
+      "handlebars": "{{pdf.sender.email}}",
+      "defaultType": "variable",
+      "defaultWidth": 220,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-receiver-name",
+      "key": "receiver.name",
+      "label": "Receiver Name",
+      "category": "Receiver",
+      "handlebars": "{{pdf.receiver.name}}",
+      "defaultType": "variable",
+      "defaultWidth": 220,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-receiver-address",
+      "key": "receiver.address",
+      "label": "Receiver Address",
+      "category": "Receiver",
+      "handlebars": "{{pdf.receiver.address}}",
+      "defaultType": "variable",
+      "defaultWidth": 260,
+      "defaultHeight": 48
+    },
+    {
+      "id": "var-receiver-phone",
+      "key": "receiver.phone",
+      "label": "Receiver Phone",
+      "category": "Receiver",
+      "handlebars": "{{pdf.receiver.phone}}",
+      "defaultType": "variable",
+      "defaultWidth": 180,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-receiver-email",
+      "key": "receiver.email",
+      "label": "Receiver Email",
+      "category": "Receiver",
+      "handlebars": "{{pdf.receiver.email}}",
+      "defaultType": "variable",
+      "defaultWidth": 220,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-items",
+      "key": "items",
+      "label": "Items Table",
+      "category": "Items",
+      "handlebars": "{{pdf.items}}",
+      "defaultType": "table",
+      "defaultWidth": 714,
+      "defaultHeight": 200
+    },
+    {
+      "id": "var-subTotal",
+      "key": "subTotal",
+      "label": "Subtotal",
+      "category": "Totals",
+      "handlebars": "{{pdf.subTotal}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-discount",
+      "key": "discount",
+      "label": "Discount",
+      "category": "Totals",
+      "handlebars": "{{pdf.discount}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-tax",
+      "key": "tax",
+      "label": "Tax",
+      "category": "Totals",
+      "handlebars": "{{pdf.tax}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-total",
+      "key": "total",
+      "label": "Total",
+      "category": "Totals",
+      "handlebars": "{{pdf.total}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 28
+    },
+    {
+      "id": "var-amountPaid",
+      "key": "amountPaid",
+      "label": "Amount Paid",
+      "category": "Totals",
+      "handlebars": "{{pdf.amountPaid}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-amountDue",
+      "key": "amountDue",
+      "label": "Amount Due",
+      "category": "Totals",
+      "handlebars": "{{pdf.amountDue}}",
+      "defaultType": "variable",
+      "defaultWidth": 160,
+      "defaultHeight": 24
+    },
+    {
+      "id": "var-notes",
+      "key": "notes",
+      "label": "Notes",
+      "category": "Other",
+      "handlebars": "{{pdf.notes}}",
+      "defaultType": "variable",
+      "defaultWidth": 400,
+      "defaultHeight": 60
+    },
+    {
+      "id": "var-paymentInformation",
+      "key": "paymentInformation",
+      "label": "Payment Information",
+      "category": "Other",
+      "handlebars": "{{pdf.paymentInformation}}",
+      "defaultType": "variable",
+      "defaultWidth": 320,
+      "defaultHeight": 60
+    },
+    {
+      "id": "var-signature",
+      "key": "signature.data",
+      "label": "Signature",
+      "category": "Other",
+      "handlebars": "{{pdf.signature.data}}",
+      "defaultType": "signature",
+      "defaultWidth": 200,
+      "defaultHeight": 60
+    },
+    {
+      "id": "var-qrCode",
+      "key": "qrCode",
+      "label": "QR Code",
+      "category": "Other",
+      "handlebars": "{{pdf.qrCode}}",
+      "defaultType": "qrCode",
+      "defaultWidth": 100,
+      "defaultHeight": 100
+    },
+    {
+      "id": "var-footer",
+      "key": "footer",
+      "label": "Footer",
+      "category": "Other",
+      "handlebars": "{{pdf.footer}}",
+      "defaultType": "footer",
+      "defaultWidth": 714,
+      "defaultHeight": 30
+    }
+  ]
+}

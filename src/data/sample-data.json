@@ -1,61 +1,132 @@
 {
-  "pdf": {
-    "logo": "https://via.placeholder.com/140x60?text=LOGO",
-    "documentNumber": "INV-0001",
-    "documentTitle": "Invoice",
-    "issueDate": "2026-07-28",
-    "dueDate": "2026-08-28",
-    "sender": {
-      "name": "ABC Pvt Ltd",
-      "address": "123 Business Park, Mumbai, MH 400001",
-      "phone": "+91 98765 43210",
-      "email": "billing@abc.com"
+  "brandName": "Invoice Platform",
+  "statusClass": "sent",
+  "org": {
+    "logoUrl": "https://via.placeholder.com/140x60?text=LOGO"
+  },
+  "invoice": {
+    "invoiceNumber": "INV-2026-0042",
+    "status": "SENT",
+    "invoiceDate": "2026-06-01T00:00:00.000Z",
+    "dueDate": "2026-06-15T00:00:00.000Z",
+    "currency": "INR",
+
+    "senderName": "Acme Traders Pvt Ltd",
+    "senderEmail": "billing@acme.example",
+    "senderPhone": "+91-98765-43210",
+    "senderAddress": "221B Baker Street, Andheri East",
+    "senderCity": "Mumbai",
+    "senderState": "Maharashtra",
+    "senderStateCode": "27",
+    "senderCountry": "India",
+    "senderZipCode": "400069",
+    "senderGstin": "27AAAPL1234C1ZV",
+
+    "receiverName": "TechBridge Solutions LLP",
+    "receiverEmail": "accounts@techbridge.example",
+    "receiverPhone": "+91-99887-76655",
+    "receiverAddress": "Plot 42, Sector 18, DLF",
+    "receiverCity": "Gurugram",
+    "receiverState": "Haryana",
+    "receiverStateCode": "06",
+    "receiverCountry": "India",
+    "receiverZipCode": "122002",
+    "receiverGstin": "06AAACX9876P2Z3",
+
+    "subTotal": "52500.00",
+    "discountAmount": "2500.00",
+    "discountType": "AMOUNT",
+    "shippingAmount": "500.00",
+    "shippingType": "AMOUNT",
+    "taxAmount": "9090.00",
+    "totalAmount": "59590.00",
+    "amountPaid": "0.00",
+    "amountDue": "59590.00",
+    "totalAmountInWords": "Fifty Nine Thousand Five Hundred Ninety Rupees Only",
+
+    "paymentInformation": {
+      "bankName": "HDFC Bank",
+      "accountName": "Acme Traders Pvt Ltd",
+      "accountNumber": "50200012345678",
+      "ifsc": "HDFC0000123"
     },
-    "receiver": {
-      "name": "John Doe",
-      "address": "45 Residential Ave, Pune, MH 411001",
-      "phone": "+91 91234 56789",
-      "email": "john.doe@email.com"
-    },
-    "items": [
-      { "description": "Sample Item 1", "qty": 2, "price": "₹2,500", "total": "₹5,000" },
-      { "description": "Sample Item 2", "qty": 1, "price": "₹3,000", "total": "₹3,000" },
-      { "description": "Sample Item 3", "qty": 1, "price": "₹2,500", "total": "₹2,500" },
-      { "description": "Sample Item 4", "qty": 3, "price": "₹800", "total": "₹2,400" },
-      { "description": "Sample Item 5", "qty": 1, "price": "₹1,200", "total": "₹1,200" },
-      { "description": "Sample Item 6", "qty": 2, "price": "₹450", "total": "₹900" },
-      { "description": "Sample Item 7", "qty": 4, "price": "₹150", "total": "₹600" },
-      { "description": "Sample Item 8", "qty": 1, "price": "₹5,000", "total": "₹5,000" },
-      { "description": "Sample Item 9", "qty": 2, "price": "₹999", "total": "₹1,998" },
-      { "description": "Sample Item 10", "qty": 1, "price": "₹350", "total": "₹350" },
-      { "description": "Sample Item 11", "qty": 5, "price": "₹200", "total": "₹1,000" },
-      { "description": "Sample Item 12", "qty": 1, "price": "₹750", "total": "₹750" },
-      { "description": "Sample Item 13", "qty": 2, "price": "₹1,100", "total": "₹2,200" },
-      { "description": "Sample Item 14", "qty": 1, "price": "₹2,200", "total": "₹2,200" },
-      { "description": "Sample Item 15", "qty": 3, "price": "₹400", "total": "₹1,200" },
-      { "description": "Sample Item 16", "qty": 1, "price": "₹890", "total": "₹890" },
-      { "description": "Sample Item 17", "qty": 2, "price": "₹600", "total": "₹1,200" },
-      { "description": "Sample Item 18", "qty": 1, "price": "₹1,500", "total": "₹1,500" },
-      { "description": "Sample Item 19", "qty": 4, "price": "₹250", "total": "₹1,000" },
-      { "description": "Sample Item 20", "qty": 1, "price": "₹3,300", "total": "₹3,300" },
-      { "description": "Sample Item 21", "qty": 2, "price": "₹700", "total": "₹1,400" },
-      { "description": "Sample Item 22", "qty": 1, "price": "₹950", "total": "₹950" },
-      { "description": "Sample Item 23", "qty": 3, "price": "₹180", "total": "₹540" },
-      { "description": "Sample Item 24", "qty": 1, "price": "₹4,200", "total": "₹4,200" },
-      { "description": "Sample Item 25", "qty": 2, "price": "₹320", "total": "₹640" }
-    ],
-    "subTotal": "₹10,500",
-    "discount": "₹0",
-    "tax": "₹0",
-    "total": "₹10,500",
-    "amountPaid": "₹0",
-    "amountDue": "₹10,500",
-    "notes": "Thank you for your business.",
-    "paymentInformation": "Bank: HDFC · A/C: 1234567890 · IFSC: HDFC0001234",
+    "paymentTerms": "Net 15 days. 1.5% monthly interest on overdue amounts.",
+    "additionalNotes": "Thank you for your business. Goods once sold are not returnable.",
     "signature": {
-      "data": "https://via.placeholder.com/200x60?text=Signature"
+      "type": "text",
+      "data": "For Acme Traders",
+      "fontFamily": "cursive"
     },
-    "qrCode": "https://via.placeholder.com/100x100?text=QR",
-    "footer": "ABC Pvt Ltd · Confidential"
+
+    "items": [
+      {
+        "name": "Custom software development",
+        "description": "Sprint 14 — checkout revamp",
+        "hsnSac": "998314",
+        "unit": "HR",
+        "quantity": "12.000",
+        "unitPrice": "2500.00",
+        "taxRate": "18.00",
+        "taxAmount": "5400.00",
+        "lineSubTotal": "30000.00",
+        "lineTotal": "35400.00"
+      },
+      {
+        "name": "Senior architect consulting",
+        "description": "Architecture review + roadmap",
+        "hsnSac": "998312",
+        "unit": "HR",
+        "quantity": "4.000",
+        "unitPrice": "5000.00",
+        "taxRate": "18.00",
+        "taxAmount": "3600.00",
+        "lineSubTotal": "20000.00",
+        "lineTotal": "23600.00"
+      },
+      {
+        "name": "Network switch 24-port",
+        "description": "Gigabit manageable switch",
+        "hsnSac": "8517",
+        "unit": "NOS",
+        "quantity": "1.000",
+        "unitPrice": "2500.00",
+        "taxRate": "0.00",
+        "taxAmount": "0.00",
+        "lineSubTotal": "2500.00",
+        "lineTotal": "2500.00"
+      },
+      {
+        "name": "Custom software development (Phase 2)",
+        "description": "Sprint 15 — payment integration",
+        "hsnSac": "998314",
+        "unit": "HR",
+        "quantity": "8.000",
+        "unitPrice": "2500.00",
+        "taxRate": "18.00",
+        "taxAmount": "3600.00",
+        "lineSubTotal": "20000.00",
+        "lineTotal": "23600.00"
+      },
+      {
+        "name": "Server cloud hosting setup",
+        "description": "Initial environment provisioning",
+        "hsnSac": "998313",
+        "unit": "NOS",
+        "quantity": "1.000",
+        "unitPrice": "5000.00",
+        "taxRate": "18.00",
+        "taxAmount": "900.00",
+        "lineSubTotal": "5000.00",
+        "lineTotal": "5900.00"
+      }
+    ],
+    "taxes": [
+      {
+        "name": "IGST 18%",
+        "rate": "18.00",
+        "amount": "9090.00",
+        "component": "IGST"
+      }
+    ]
   }
 }

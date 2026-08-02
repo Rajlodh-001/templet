@@ -36,7 +36,7 @@ export function renderHeader(el: EditorElement): string {
 }
 
 export function renderFooter(el: EditorElement): string {
-  const content = el.placeholder ?? '{{pdf.footer}}';
+  const content = el.placeholder ?? '{{brandName}}';
   return `<div style="${baseAbsoluteStyle(el, textStyles(el))}">${content}</div>`;
 }
 
@@ -51,7 +51,7 @@ export function renderSignature(el: EditorElement): string {
     return renderMediaElement(el, '', 'Signature');
   }
 
-  const content = el.placeholder ?? '{{pdf.signature.data}}';
+  const content = el.placeholder ?? '{{invoice.signature.data}}';
   return `<div style="${baseAbsoluteStyle(el, {
     display: 'flex',
     'align-items': 'flex-end',

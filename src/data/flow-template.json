@@ -1,0 +1,338 @@
+{
+  "elements": [
+    {
+      "id": "flow-title",
+      "type": "text",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 40,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 1,
+      "content": "INVOICE",
+      "label": "Document Title",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 28,
+        "fontWeight": "800",
+        "color": "#111827",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-inv-number",
+      "type": "variable",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 24,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 2,
+      "placeholder": "{{invoice.invoiceNumber}}",
+      "label": "Invoice Number",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 14,
+        "fontWeight": "500",
+        "color": "#4b5563",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-divider-1",
+      "type": "divider",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 10,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 3,
+      "styles": {
+        "color": "#e5e7eb"
+      }
+    },
+    {
+      "id": "flow-lbl-from",
+      "type": "text",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 20,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 4,
+      "content": "FROM",
+      "label": "From Section Label",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "700",
+        "color": "#6b7280",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-sender-name",
+      "type": "variable",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 24,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 5,
+      "placeholder": "{{invoice.senderName}}",
+      "label": "Sender Name",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 14,
+        "fontWeight": "600",
+        "color": "#111827",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-sender-address",
+      "type": "variable",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 40,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 6,
+      "placeholder": "{{invoice.senderAddress}} {{invoice.senderCity}}, {{invoice.senderState}} {{invoice.senderZipCode}} GSTIN: {{invoice.senderGstin}} {{invoice.senderEmail}}",
+      "label": "Sender Details",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "normal",
+        "color": "#4b5563",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-lbl-to",
+      "type": "text",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 20,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 7,
+      "content": "BILL TO",
+      "label": "Bill To Section Label",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "700",
+        "color": "#6b7280",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-receiver-name",
+      "type": "variable",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 24,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 8,
+      "placeholder": "{{invoice.receiverName}}",
+      "label": "Receiver Name",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 14,
+        "fontWeight": "600",
+        "color": "#111827",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-receiver-address",
+      "type": "variable",
+      "section": "start",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 40,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 9,
+      "placeholder": "{{invoice.receiverAddress}} {{invoice.receiverCity}}, {{invoice.receiverState}} {{invoice.receiverZipCode}} GSTIN: {{invoice.receiverGstin}} {{invoice.receiverEmail}}",
+      "label": "Receiver Details",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "normal",
+        "color": "#4b5563",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-table",
+      "type": "table",
+      "section": "table",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 120,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 10,
+      "columns": [
+        { "key": "index", "label": "#", "width": 40 },
+        { "key": "name", "label": "ITEM", "width": 250 },
+        { "key": "hsnSac", "label": "HSN/SAC", "width": 90 },
+        { "key": "quantity", "label": "QTY", "width": 60 },
+        { "key": "unitPrice", "label": "RATE", "width": 100 },
+        { "key": "taxRate", "label": "TAX %", "width": 70 },
+        { "key": "taxAmount", "label": "TAX", "width": 90 },
+        { "key": "lineTotal", "label": "AMOUNT", "width": 100 }
+      ],
+      "styles": {
+        "headerBackgroundColor": "#1e293b",
+        "headerTextColor": "#ffffff",
+        "borderColor": "#e2e8f0",
+        "alternateRowColor": "#f8fafc",
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 12,
+        "color": "#0f172a"
+      }
+    },
+    {
+      "id": "flow-subtotal",
+      "type": "variable",
+      "section": "end",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 22,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 11,
+      "placeholder": "Subtotal: {{money invoice.subTotal invoice.currency}}",
+      "label": "Subtotal block",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 12,
+        "fontWeight": "normal",
+        "color": "#374151",
+        "align": "right"
+      }
+    },
+    {
+      "id": "flow-discount",
+      "type": "variable",
+      "section": "end",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 22,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 12,
+      "placeholder": "Discount: - {{money invoice.discountAmount invoice.currency}}",
+      "label": "Discount block",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 12,
+        "fontWeight": "normal",
+        "color": "#374151",
+        "align": "right"
+      }
+    },
+    {
+      "id": "flow-total",
+      "type": "variable",
+      "section": "end",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 30,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 13,
+      "placeholder": "Total: {{money invoice.totalAmount invoice.currency}}",
+      "label": "Grand Total block",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 16,
+        "fontWeight": "700",
+        "color": "#111827",
+        "align": "right"
+      }
+    },
+    {
+      "id": "flow-notes-lbl",
+      "type": "text",
+      "section": "end",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 20,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 14,
+      "content": "NOTES",
+      "label": "Notes title label",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "700",
+        "color": "#6b7280",
+        "align": "left"
+      }
+    },
+    {
+      "id": "flow-notes",
+      "type": "variable",
+      "section": "end",
+      "x": 0,
+      "y": 0,
+      "width": 800,
+      "height": 40,
+      "rotation": 0,
+      "visible": true,
+      "locked": false,
+      "zIndex": 15,
+      "placeholder": "{{invoice.additionalNotes}}",
+      "label": "Additional Notes",
+      "styles": {
+        "fontFamily": "Inter, Arial, sans-serif",
+        "fontSize": 11,
+        "fontWeight": "normal",
+        "color": "#4b5563",
+        "align": "left"
+      }
+    }
+  ]
+}

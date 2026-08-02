@@ -4,6 +4,7 @@ import sampleData from '../../data/sample-data.json';
 import { TableCanvasElement } from './TableCanvasElement';
 import { getPermanentPreviewUrl, isPermanentMedia } from '../../utils/media';
 import { useHtmlImage } from '../../utils/media';
+import { resolveThemeColor } from '../../utils/theme';
 
 function resolvePreviewValue(placeholder?: string, label?: string): string {
   if (!placeholder) return label ?? '';
@@ -60,8 +61,8 @@ function MediaPlaceholder({
       <Rect
         width={el.width}
         height={el.height}
-        fill={el.styles.fill ?? '#f3f4f6'}
-        stroke={isSelected ? '#3b82f6' : (el.styles.stroke ?? '#d1d5db')}
+        fill={resolveThemeColor(el.styles.fill) ?? '#f3f4f6'}
+        stroke={isSelected ? '#3b82f6' : (resolveThemeColor(el.styles.stroke) ?? '#d1d5db')}
         strokeWidth={el.styles.strokeWidth ?? 1}
         cornerRadius={el.styles.borderRadius ?? (el.type === 'signature' ? 2 : 4)}
         dash={permanent || el.type === 'signature' ? undefined : [6, 4]}
@@ -88,14 +89,14 @@ function MediaPlaceholder({
           verticalAlign="middle"
           fontSize={el.type === 'signature' ? 12 : 14}
           fontStyle="bold"
-          fill={el.styles.color ?? '#6b7280'}
+          fill={resolveThemeColor(el.styles.color) ?? '#6b7280'}
           listening={false}
         />
       )}
       {el.type === 'signature' && !image && (
         <Line
           points={[10, el.height - 8, el.width - 10, el.height - 8]}
-          stroke={el.styles.stroke ?? '#9ca3af'}
+          stroke={resolveThemeColor(el.styles.stroke) ?? '#9ca3af'}
           strokeWidth={1}
           listening={false}
         />
@@ -195,8 +196,8 @@ export function CanvasElement({
       return (
         <Rect
           {...common}
-          fill={el.styles.fill ?? '#e5e7eb'}
-          stroke={isSelected ? '#3b82f6' : (el.styles.stroke ?? '#9ca3af')}
+          fill={resolveThemeColor(el.styles.fill) ?? '#e5e7eb'}
+          stroke={isSelected ? '#3b82f6' : (resolveThemeColor(el.styles.stroke) ?? '#9ca3af')}
           strokeWidth={el.styles.strokeWidth ?? 1}
           cornerRadius={el.styles.borderRadius ?? 0}
         />
@@ -212,8 +213,8 @@ export function CanvasElement({
           radiusY={el.height / 2}
           rotation={el.rotation}
           opacity={el.styles.opacity ?? 1}
-          fill={el.styles.fill ?? '#e5e7eb'}
-          stroke={isSelected ? '#3b82f6' : (el.styles.stroke ?? '#9ca3af')}
+          fill={resolveThemeColor(el.styles.fill) ?? '#e5e7eb'}
+          stroke={isSelected ? '#3b82f6' : (resolveThemeColor(el.styles.stroke) ?? '#9ca3af')}
           strokeWidth={el.styles.strokeWidth ?? 1}
           draggable={!el.locked}
           onClick={(e) => {
@@ -257,7 +258,7 @@ export function CanvasElement({
           />
           <Line
             points={[0, el.height / 2, el.width, el.height / 2]}
-            stroke={el.styles.stroke ?? '#9ca3af'}
+            stroke={resolveThemeColor(el.styles.stroke) ?? '#9ca3af'}
             strokeWidth={el.styles.strokeWidth ?? (el.type === 'divider' ? 1 : 2)}
             listening={false}
           />
@@ -289,7 +290,7 @@ export function CanvasElement({
               el.styles.fontWeight === '700' || el.styles.fontWeight === 'bold' ? 'bold' : 'normal'
             }`}
             textDecoration={el.styles.textDecoration}
-            fill={el.styles.color ?? '#111827'}
+            fill={resolveThemeColor(el.styles.color) ?? '#111827'}
             align={el.styles.align ?? 'left'}
             verticalAlign="middle"
             letterSpacing={el.styles.letterSpacing ?? 0}

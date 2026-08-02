@@ -20,6 +20,7 @@ import {
   getTableDisplayWidth,
   measurePageBands,
   measureStartHeight,
+  resolveSection,
 } from '../utils/pagination';
 
 export {
@@ -301,11 +302,118 @@ function generateSinglePageHtml(
 </html>`;
 }
 
-export function generateHandlebarsHtml(
+function renderFlowElementHtml(el: EditorElement): string {
+  if (!el.visible) return '';
+  
+  const align = el.styles?.align || 'left';
+  const fontWeight = el.styles?.fontWeight || 'normal';
+  const color = el.styles?.color || '#111827';
+  const fontSize = el.styles?.fontSize || 12;
+  const fontFamily = el.styles?.fontFamily || 'Inter, Arial, sans-serif';
+
+  const styleStr = `font-family:${fontFamily};font-size:${fontSize}px;font-weight:${fontWeight};color:${color};text-align:${align};margin-bottom:12px;`;
+
+  switch (el.type) {
+    case 'text':
+    case 'variable':
+    case 'header':
+    case 'footer':
+      return `<div style="${styleStr}line-height:1.5;">${el.placeholder || el.content || el.label || ''}</div>`;
+    case 'logo':
+    case 'image':
+      if (el.mediaMode === 'handlebars') {
+        return `<div style="text-align:${align};margin-bottom:12px;"><img src="${el.placeholder || ''}" style="max-height:48px;max-width:160px;object-fit:contain;" alt="image"></div>`;
+      }
+      if (el.mediaType === 'svg' && el.svgContent) {
+        return `<div style="text-align:${align};margin-bottom:12px;">${el.svgContent}</div>`;
+      }
+      return `<div style="text-align:${align};margin-bottom:12px;"><img src="${el.src || ''}" style="max-height:48px;max-width:160px;object-fit:contain;" alt="image"></div>`;
+    case 'divider':
+    case 'line':
+      return `<hr style="border:none;border-top:1px solid ${color};margin:16px 0;width:100%;">`;
+    case 'table':
+      return renderTable(el, { layout: 'flow', width: 800 });
+    default:
+      return '';
+  }
+}
+
+function generateFlowBillHtml(
   elements: EditorElement[],
   page: PageSettings,
   background: BackgroundSettings,
 ): string {
+  const headerEls = elements.filter((e) => resolveSection(e) === 'page' && (e.type === 'header' || e.id.includes('header'))).sort((a, b) => a.zIndex - b.zIndex);
+  const startEls = elements.filter((e) => resolveSection(e) === 'start').sort((a, b) => a.zIndex - b.zIndex);
+  const tableEls = elements.filter((e) => resolveSection(e) === 'table').sort((a, b) => a.zIndex - b.zIndex);
+  const endEls = elements.filter((e) => resolveSection(e) === 'end').sort((a, b) => a.zIndex - b.zIndex);
+  const footerEls = elements.filter((e) => resolveSection(e) === 'page' && (e.type === 'footer' || e.id.includes('footer'))).sort((a, b) => a.zIndex - b.zIndex);
+
+  const headerHtml = headerEls.map(renderFlowElementHtml).filter(Boolean).join('\n  ');
+  const startHtml = startEls.map(renderFlowElementHtml).filter(Boolean).join('\n  ');
+  const tableHtml = tableEls.map(renderFlowElementHtml).filter(Boolean).join('\n  ');
+  const endHtml = endEls.map(renderFlowElementHtml).filter(Boolean).join('\n  ');
+  const footerHtml = footerEls.map(renderFlowElementHtml).filter(Boolean).join('\n  ');
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Bill Template</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    @page {
+      size: ${page.width}px ${page.height}px;
+      margin: 40px;
+    }
+    html, body {
+      font-family: Inter, Arial, sans-serif;
+      color: #111827;
+      line-height: 1.5;
+      padding: 20px;
+      ${bgCss(background)}
+    }
+    .bill-header { margin-bottom: 24px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 12px; }
+    .bill-start { margin-bottom: 24px; }
+    .bill-table { margin-bottom: 24px; }
+    .bill-end { margin-bottom: 24px; page-break-inside: avoid; }
+    .bill-footer { margin-top: 32px; border-top: 1px dashed #e2e8f0; padding-top: 12px; }
+    .pdf-data-table { width: 100%; border-collapse: collapse; }
+    .pdf-data-table th { padding: 8px; text-align: left; font-weight: bold; }
+    .pdf-data-table td { padding: 8px; }
+  </style>
+</head>
+<body>
+
+  ${headerHtml ? `<div class="bill-header">\n    ${headerHtml}\n  </div>` : ''}
+
+  <div class="bill-start">
+    ${startHtml}
+  </div>
+
+  <div class="bill-table">
+    ${tableHtml}
+  </div>
+
+  <div class="bill-end">
+    ${endHtml}
+  </div>
+
+  ${footerHtml ? `<div class="bill-footer">\n    ${footerHtml}\n  </div>` : ''}
+
+</body>
+</html>`;
+}
+
+export function generateHandlebarsHtml(
+  elements: EditorElement[],
+  page: PageSettings,
+  background: BackgroundSettings,
+  editorMode?: 'absolute' | 'flow',
+): string {
+  if (editorMode === 'flow') {
+    return generateFlowBillHtml(elements, page, background);
+  }
   const table = getFlowTable(elements);
   if (table && table.paginate !== false) {
     return generateBillHtml(elements, page, background);

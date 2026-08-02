@@ -4,9 +4,9 @@ import { addElementOfType } from '../../store/editorSlice';
 import { readFileAsDataUrl, readFileAsText } from '../../utils/media';
 
 const HANDLEBARS_ASSETS = [
-  { id: 'a1', name: 'Logo (Handlebars)', type: 'logo' as const, hint: '{{pdf.logo}}' },
-  { id: 'a2', name: 'QR Code (Handlebars)', type: 'qrCode' as const, hint: '{{pdf.qrCode}}' },
-  { id: 'a3', name: 'Signature (Handlebars)', type: 'signature' as const, hint: '{{pdf.signature.data}}' },
+  { id: 'a1', name: 'Logo (Handlebars)', type: 'logo' as const, hint: '{{org.logoUrl}}' },
+  { id: 'a2', name: 'QR Code (Handlebars)', type: 'qrCode' as const, hint: '{{invoice.invoiceNumber}}' },
+  { id: 'a3', name: 'Signature (Handlebars)', type: 'signature' as const, hint: '{{invoice.signature.data}}' },
 ];
 
 export function AssetsPanel() {
@@ -66,30 +66,30 @@ export function AssetsPanel() {
   };
 
   return (
-    <div className="panel">
-      <h3 className="panel-title">Assets</h3>
-      <p className="panel-hint">
+    <div className="p-5 flex-1 overflow-auto flex flex-col">
+      <h3 className="text-sm font-bold text-slate-900 mb-1 tracking-tight">Assets</h3>
+      <p className="text-[11px] text-slate-500 leading-normal mb-4">
         Add dynamic Handlebars media, or upload a permanent image/SVG that stays in the template.
       </p>
 
-      <h4 className="var-group-title">Permanent</h4>
-      <div className="assets-list" style={{ marginBottom: 16 }}>
-        <button className="asset-item" type="button" onClick={() => imageInputRef.current?.click()}>
-          <div className="asset-thumb">IMG</div>
+      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block">Permanent</h4>
+      <div className="flex flex-col gap-2 mb-5">
+        <button className="w-full flex items-center gap-3 p-2 bg-slate-50 hover:bg-white border border-slate-200/70 hover:border-slate-350 rounded-lg cursor-pointer text-left transition-all" type="button" onClick={() => imageInputRef.current?.click()}>
+          <div className="w-9 h-9 bg-slate-200/60 text-slate-650 flex items-center justify-center font-bold text-[10px] rounded-md">IMG</div>
           <div>
-            <div className="asset-name">Upload permanent image</div>
-            <div className="asset-hint">PNG, JPG, WebP, GIF</div>
+            <div className="text-[11px] font-semibold text-slate-800 leading-tight">Upload permanent image</div>
+            <div className="text-[9px] text-slate-400 mt-0.5">PNG, JPG, WebP, GIF</div>
           </div>
         </button>
-        <button className="asset-item" type="button" onClick={() => svgInputRef.current?.click()}>
-          <div className="asset-thumb">SVG</div>
+        <button className="w-full flex items-center gap-3 p-2 bg-slate-50 hover:bg-white border border-slate-200/70 hover:border-slate-350 rounded-lg cursor-pointer text-left transition-all" type="button" onClick={() => svgInputRef.current?.click()}>
+          <div className="w-9 h-9 bg-slate-200/60 text-slate-650 flex items-center justify-center font-bold text-[10px] rounded-md">SVG</div>
           <div>
-            <div className="asset-name">Upload permanent SVG</div>
-            <div className="asset-hint">Fixed vector in HTML output</div>
+            <div className="text-[11px] font-semibold text-slate-800 leading-tight">Upload permanent SVG</div>
+            <div className="text-[9px] text-slate-400 mt-0.5">Fixed vector in HTML output</div>
           </div>
         </button>
         <button
-          className="asset-item"
+          className="w-full flex items-center gap-3 p-2 bg-slate-50 hover:bg-white border border-slate-200/70 hover:border-slate-350 rounded-lg cursor-pointer text-left transition-all"
           type="button"
           onClick={() =>
             dispatch(
@@ -106,10 +106,10 @@ export function AssetsPanel() {
             )
           }
         >
-          <div className="asset-thumb">+</div>
+          <div className="w-9 h-9 bg-slate-200/60 text-slate-650 flex items-center justify-center font-bold text-[10px] rounded-md">+</div>
           <div>
-            <div className="asset-name">Blank permanent image</div>
-            <div className="asset-hint">Set URL in properties</div>
+            <div className="text-[11px] font-semibold text-slate-800 leading-tight">Blank permanent image</div>
+            <div className="text-[9px] text-slate-400 mt-0.5">Set URL in properties</div>
           </div>
         </button>
       </div>
@@ -135,12 +135,12 @@ export function AssetsPanel() {
         }}
       />
 
-      <h4 className="var-group-title">Handlebars</h4>
-      <div className="assets-list">
+      <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 block">Handlebars</h4>
+      <div className="flex flex-col gap-2">
         {HANDLEBARS_ASSETS.map((a) => (
           <button
             key={a.id}
-            className="asset-item"
+            className="w-full flex items-center gap-3 p-2 bg-slate-50 hover:bg-white border border-slate-200/70 hover:border-slate-350 rounded-lg cursor-pointer text-left transition-all"
             type="button"
             onClick={() =>
               dispatch(
@@ -154,10 +154,10 @@ export function AssetsPanel() {
               )
             }
           >
-            <div className="asset-thumb">{a.name.charAt(0)}</div>
+            <div className="w-9 h-9 bg-slate-200/60 text-slate-650 flex items-center justify-center font-bold text-[10px] rounded-md">{a.name.charAt(0)}</div>
             <div>
-              <div className="asset-name">{a.name}</div>
-              <div className="asset-hint">{a.hint}</div>
+              <div className="text-[11px] font-semibold text-slate-800 leading-tight">{a.name}</div>
+              <div className="text-[9px] text-slate-450 mt-0.5 font-mono truncate w-44">{a.hint}</div>
             </div>
           </button>
         ))}

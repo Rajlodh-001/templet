@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Rect, Text, Line } from 'react-konva';
 import type Konva from 'konva';
 import type { EditorElement, TableColumn } from '../../types';
+import sampleData from '../../data/sample-data.json';
 import {
   getTableAutoHeight,
   getVisibleColumns,
@@ -11,6 +12,7 @@ import {
   scaleColumnsToWidth,
   sumColumnWidths,
 } from '../../utils/table';
+import { resolveThemeColor } from '../../utils/theme';
 
 interface Props {
   element: EditorElement;
@@ -32,6 +34,79 @@ interface ResizeSession {
   colStartX: number;
 }
 
+function estimateLineCount(text: string, colWidth: number, fontSize: number): number {
+  const lines = text.split('\n');
+  let totalLines = 0;
+  const avgCharWidth = fontSize * 0.55;
+  const maxCharsPerLine = Math.max(5, Math.floor((colWidth - 16) / avgCharWidth));
+  
+  for (const line of lines) {
+    if (line.length === 0) {
+      totalLines += 1;
+    } else {
+      totalLines += Math.ceil(line.length / maxCharsPerLine);
+    }
+  }
+  return totalLines;
+}
+
+function getCanvasVisibleColumns(el: EditorElement, isClubTax: boolean, isClubQty: boolean, isClubHsn: boolean): TableColumn[] {
+  const base = getVisibleColumns(el);
+  return base.filter(col => {
+    if (col.key === 'taxRate' && isClubTax) return false;
+    if (col.key === 'unit' && isClubQty) return false;
+    const isHsnKey = ['hsnsac', 'hsn', 'hsn_sac'].includes(col.key.toLowerCase());
+    if (isHsnKey && isClubHsn) return false;
+    return true;
+  });
+}
+
+function getSampleCellValue(colKey: string, index: number, isClubTax: boolean, isClubQty: boolean, isClubHsn: boolean): string {
+  const items = (sampleData as any).invoice?.items ?? [];
+  const item = items[index];
+  if (colKey === 'index') return String(index + 1);
+  if (!item) return '—';
+  
+  if (colKey === 'name') {
+    let val = item.name + (item.description ? `\n${item.description}` : '');
+    if (isClubHsn) {
+      const hsnVal = item.hsnSac ?? item.hsn ?? item.hsn_sac;
+      if (hsnVal) {
+        val += `\nHSN/SAC: ${hsnVal}`;
+      }
+    }
+    return val;
+  }
+  if (colKey === 'taxRate') {
+    return item.taxRate ? `${parseFloat(item.taxRate)}%` : '0%';
+  }
+  if (colKey === 'taxAmount') {
+    const base = item.taxAmount ? `₹ ${parseFloat(item.taxAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+    if (isClubTax && item.taxRate) {
+      return `${base}\n(${parseFloat(item.taxRate)}%)`;
+    }
+    return base;
+  }
+  if (colKey === 'quantity') {
+    const qty = item.quantity ? parseFloat(item.quantity) : 0;
+    if (isClubQty && item.unit) {
+      return `${qty}\n${item.unit}`;
+    }
+    return String(qty);
+  }
+  if (colKey === 'unitPrice') {
+    return item.unitPrice ? `₹ ${parseFloat(item.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  if (colKey === 'lineSubTotal') {
+    return item.lineSubTotal ? `₹ ${parseFloat(item.lineSubTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  if (colKey === 'lineTotal') {
+    return item.lineTotal ? `₹ ${parseFloat(item.lineTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  
+  return String(item[colKey] ?? '—');
+}
+
 export function TableCanvasElement({
   element: el,
   isSelected,
@@ -50,13 +125,47 @@ export function TableCanvasElement({
   const [guideX, setGuideX] = useState<number | null>(null);
   const [isResizingCol, setIsResizingCol] = useState(false);
 
+  const isClubTax = !!el.styles.clubTax;
+  const isClubQty = !!el.styles.clubQty;
+  const isClubHsn = !!el.styles.clubHsn;
   const displayColumns = draft?.columns ?? el.columns ?? [];
   const displayEl = { ...el, columns: displayColumns };
-  const cols = getVisibleColumns(displayEl);
+  const cols = getCanvasVisibleColumns(displayEl, isClubTax, isClubQty, isClubHsn);
   const rowH = el.styles.rowHeight ?? 36;
   const sampleRows = el.sampleRows ?? 3;
-  const height = getTableAutoHeight(el);
   const tableWidth = draft?.width ?? (sumColumnWidths(cols) || el.width);
+
+  const rowHeights = useMemo(() => {
+    const heights: number[] = [];
+    const fontSize = el.styles.fontSize ?? 11;
+    for (let ri = 0; ri < sampleRows; ri++) {
+      let maxH = rowH;
+      cols.forEach((col) => {
+        const text = getSampleCellValue(col.key, ri, isClubTax, isClubQty, isClubHsn);
+        const lines = estimateLineCount(text, col.width, fontSize);
+        const cellH = lines * fontSize * 1.35 + 12;
+        if (cellH > maxH) {
+          maxH = cellH;
+        }
+      });
+      heights.push(Math.round(maxH));
+    }
+    return heights;
+  }, [cols, rowH, sampleRows, isClubTax, isClubQty, isClubHsn, el.styles.fontSize]);
+
+  const rowYPositions = useMemo(() => {
+    const positions: number[] = [];
+    let currentY = rowH;
+    rowHeights.forEach((h) => {
+      positions.push(currentY);
+      currentY += h;
+    });
+    return positions;
+  }, [rowH, rowHeights]);
+
+  const height = useMemo(() => {
+    return rowH + rowHeights.reduce((s, h) => s + h, 0);
+  }, [rowH, rowHeights]);
 
   const colPositions = useMemo(() => {
     const positions: { key: string; x: number; width: number; index: number }[] = [];
@@ -160,7 +269,7 @@ export function TableCanvasElement({
     if (sessionRef.current) finishResize(false);
 
     const current = elRef.current;
-    const startVisible = getVisibleColumns(current).map((c) => ({ ...c }));
+    const startVisible = getCanvasVisibleColumns(current, isClubTax, isClubQty, isClubHsn).map((c) => ({ ...c }));
     const startColumns = (current.columns ?? []).map((c) => ({ ...c }));
     const colStartX = startVisible.slice(0, index).reduce((s, c) => s + c.width, 0);
     const startTableWidth = sumColumnWidths(startVisible) || current.width;
@@ -237,14 +346,14 @@ export function TableCanvasElement({
         width={tableWidth}
         height={height}
         fill="#ffffff"
-        stroke={isSelected ? '#3b82f6' : (el.styles.borderColor ?? '#e5e7eb')}
+        stroke={isSelected ? '#3b82f6' : (resolveThemeColor(el.styles.borderColor) ?? '#e5e7eb')}
         strokeWidth={isSelected ? 1.5 : 1}
       />
 
       <Rect
         width={tableWidth}
         height={rowH}
-        fill={el.styles.headerBackgroundColor ?? '#111827'}
+        fill={resolveThemeColor(el.styles.headerBackgroundColor) ?? '#111827'}
         listening={false}
       />
 
@@ -257,7 +366,7 @@ export function TableCanvasElement({
           text={cols.find((c) => c.key === col.key)?.label ?? col.key}
           fontSize={el.styles.fontSize ?? 12}
           fontStyle="bold"
-          fill={el.styles.headerTextColor ?? '#ffffff'}
+          fill={resolveThemeColor(el.styles.headerTextColor) ?? '#ffffff'}
           listening={false}
           ellipsis
           wrap="none"
@@ -265,31 +374,33 @@ export function TableCanvasElement({
       ))}
 
       {Array.from({ length: sampleRows }).map((_, ri) => {
-        const ry = rowH + ri * rowH;
+        const ry = rowYPositions[ri];
+        const currRowH = rowHeights[ri];
         return (
           <Group key={ri} listening={false}>
             <Rect
               y={ry}
               width={tableWidth}
-              height={rowH}
-              fill={ri % 2 === 1 ? (el.styles.alternateRowColor ?? '#f9fafb') : '#ffffff'}
+              height={currRowH}
+              fill={ri % 2 === 1 ? (resolveThemeColor(el.styles.alternateRowColor) ?? '#f9fafb') : '#ffffff'}
             />
             <Line
-              points={[0, ry + rowH, tableWidth, ry + rowH]}
-              stroke={el.styles.borderColor ?? '#e5e7eb'}
+              points={[0, ry + currRowH, tableWidth, ry + currRowH]}
+              stroke={resolveThemeColor(el.styles.borderColor) ?? '#e5e7eb'}
               strokeWidth={1}
             />
             {colPositions.map((col) => (
               <Text
                 key={`${ri}-${col.key}`}
                 x={col.x + 8}
-                y={ry + (rowH - (el.styles.fontSize ?? 12)) / 2}
+                y={ry + 4}
                 width={Math.max(8, col.width - 16)}
-                text={col.key === 'description' ? 'Sample Item' : '—'}
-                fontSize={el.styles.fontSize ?? 12}
-                fill={el.styles.color ?? '#111827'}
-                ellipsis
-                wrap="none"
+                height={currRowH - 8}
+                text={getSampleCellValue(col.key, ri, isClubTax, isClubQty, isClubHsn)}
+                fontSize={el.styles.fontSize ?? 11}
+                fill={resolveThemeColor(el.styles.color) ?? '#111827'}
+                verticalAlign="middle"
+                wrap="char"
               />
             ))}
           </Group>

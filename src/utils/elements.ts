@@ -18,20 +18,20 @@ export interface ComponentDefinition {
 }
 
 export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
-  { type: 'logo', label: 'Logo', icon: 'Image', defaultWidth: 140, defaultHeight: 60, placeholder: '{{pdf.logo}}' },
+  { type: 'logo', label: 'Logo', icon: 'Image', defaultWidth: 140, defaultHeight: 60, placeholder: '{{org.logoUrl}}' },
   { type: 'image', label: 'Image', icon: 'ImagePlus', defaultWidth: 200, defaultHeight: 150 },
   { type: 'text', label: 'Text', icon: 'Type', defaultWidth: 200, defaultHeight: 28, content: 'Text' },
   { type: 'richText', label: 'Rich Text', icon: 'AlignLeft', defaultWidth: 280, defaultHeight: 80, content: 'Rich text content' },
   { type: 'header', label: 'Header', icon: 'PanelTop', defaultWidth: 714, defaultHeight: 40, content: 'Header' },
-  { type: 'footer', label: 'Footer', icon: 'PanelBottom', defaultWidth: 714, defaultHeight: 30, placeholder: '{{pdf.footer}}' },
+  { type: 'footer', label: 'Footer', icon: 'PanelBottom', defaultWidth: 714, defaultHeight: 30, placeholder: '{{brandName}}' },
   { type: 'rectangle', label: 'Rectangle', icon: 'Square', defaultWidth: 160, defaultHeight: 100 },
   { type: 'circle', label: 'Circle', icon: 'Circle', defaultWidth: 100, defaultHeight: 100 },
   { type: 'line', label: 'Line', icon: 'Minus', defaultWidth: 200, defaultHeight: 2 },
   { type: 'divider', label: 'Divider', icon: 'SeparatorHorizontal', defaultWidth: 400, defaultHeight: 2 },
-  { type: 'qrCode', label: 'QR Code', icon: 'QrCode', defaultWidth: 100, defaultHeight: 100, placeholder: '{{pdf.qrCode}}' },
-  { type: 'barcode', label: 'Barcode', icon: 'Barcode', defaultWidth: 180, defaultHeight: 60, placeholder: '{{pdf.documentNumber}}' },
-  { type: 'table', label: 'Table', icon: 'Table', defaultWidth: 714, defaultHeight: 200, placeholder: '{{pdf.items}}' },
-  { type: 'variable', label: 'Variable Placeholder', icon: 'Braces', defaultWidth: 180, defaultHeight: 24, placeholder: '{{pdf.documentNumber}}' },
+  { type: 'qrCode', label: 'QR Code', icon: 'QrCode', defaultWidth: 100, defaultHeight: 100, placeholder: '{{invoice.invoiceNumber}}' },
+  { type: 'barcode', label: 'Barcode', icon: 'Barcode', defaultWidth: 180, defaultHeight: 60, placeholder: '{{invoice.invoiceNumber}}' },
+  { type: 'table', label: 'Table', icon: 'Table', defaultWidth: 714, defaultHeight: 200, placeholder: '{{invoice.items}}' },
+  { type: 'variable', label: 'Variable Placeholder', icon: 'Braces', defaultWidth: 180, defaultHeight: 24, placeholder: '{{invoice.invoiceNumber}}' },
 ];
 
 export function createElementFromType(
@@ -66,7 +66,7 @@ export function createElementFromType(
         placeholder:
           overrides.mediaMode === 'permanent'
             ? undefined
-            : (overrides.placeholder ?? '{{pdf.logo}}'),
+            : (overrides.placeholder ?? '{{org.logoUrl}}'),
         label: overrides.label ?? 'LOGO',
         src: overrides.src,
         svgContent: overrides.svgContent,
@@ -122,7 +122,7 @@ export function createElementFromType(
     case 'footer':
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.footer}}',
+        placeholder: overrides.placeholder ?? '{{brandName}}',
         label: overrides.label ?? 'Footer',
         styles: {
           fontFamily: 'Inter, Arial, sans-serif',
@@ -171,7 +171,7 @@ export function createElementFromType(
     case 'qrCode':
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.qrCode}}',
+        placeholder: overrides.placeholder ?? '{{invoice.invoiceNumber}}',
         label: overrides.label ?? 'QR CODE',
         styles: {
           fill: '#f3f4f6',
@@ -184,7 +184,7 @@ export function createElementFromType(
     case 'barcode':
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.documentNumber}}',
+        placeholder: overrides.placeholder ?? '{{invoice.invoiceNumber}}',
         label: overrides.label ?? 'BARCODE',
         styles: {
           fill: '#f3f4f6',
@@ -197,7 +197,7 @@ export function createElementFromType(
     case 'table':
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.items}}',
+        placeholder: overrides.placeholder ?? '{{invoice.items}}',
         label: overrides.label ?? 'Items Table',
         sampleRows: overrides.sampleRows ?? 3,
         paginate: overrides.paginate ?? true,
@@ -208,10 +208,16 @@ export function createElementFromType(
           overrides.height ??
           (overrides.styles?.rowHeight ?? 36) * (1 + (overrides.sampleRows ?? 3)),
         columns: overrides.columns ?? [
-          { key: 'description', label: 'Description', width: 314 },
-          { key: 'qty', label: 'Qty', width: 100 },
-          { key: 'price', label: 'Price', width: 150 },
-          { key: 'total', label: 'Total', width: 150 },
+          { key: 'index', label: '#', width: 30 },
+          { key: 'name', label: 'Item', width: 224 },
+          { key: 'hsnSac', label: 'HSN/SAC', width: 70 },
+          { key: 'unit', label: 'Unit', width: 50 },
+          { key: 'quantity', label: 'Qty', width: 50 },
+          { key: 'unitPrice', label: 'Rate', width: 90 },
+          { key: 'taxRate', label: 'Tax %', width: 60 },
+          { key: 'taxAmount', label: 'Tax', width: 90 },
+          { key: 'lineSubTotal', label: 'Subtotal', width: 100 },
+          { key: 'lineTotal', label: 'Amount', width: 100 },
         ],
         styles: {
           headerBackgroundColor: '#111827',
@@ -222,7 +228,7 @@ export function createElementFromType(
           fontFamily: 'Inter, Arial, sans-serif',
           fontSize: 12,
           color: '#111827',
-          visibleColumns: ['description', 'qty', 'price', 'total'],
+          visibleColumns: ['index', 'name', 'hsnSac', 'quantity', 'unitPrice', 'taxRate', 'taxAmount', 'lineTotal'],
           opacity: 1,
           ...overrides.styles,
         },
@@ -230,7 +236,7 @@ export function createElementFromType(
     case 'signature':
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.signature.data}}',
+        placeholder: overrides.placeholder ?? '{{invoice.signature.data}}',
         label: overrides.label ?? 'Signature',
         styles: {
           fill: '#ffffff',
@@ -248,7 +254,7 @@ export function createElementFromType(
     default:
       return {
         ...base,
-        placeholder: overrides.placeholder ?? '{{pdf.documentNumber}}',
+        placeholder: overrides.placeholder ?? '{{invoice.invoiceNumber}}',
         label: overrides.label ?? 'Document Number',
         styles: {
           fontFamily: 'Inter, Arial, sans-serif',

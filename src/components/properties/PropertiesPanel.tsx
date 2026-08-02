@@ -468,8 +468,8 @@ function TableFields({ element }: { element: EditorElement }) {
   const headerBand = measurePageBands(allElements, page).headerBand;
   const footerBand = measurePageBands(allElements, page).footerBand;
   const firstTopH = measureStartHeight(allElements, headerBand);
-  const sampleItemCount = Array.isArray((sampleData as { pdf?: { items?: unknown[] } }).pdf?.items)
-    ? ((sampleData as { pdf: { items: unknown[] } }).pdf.items.length)
+  const sampleItemCount = Array.isArray((sampleData as any).invoice?.items)
+    ? ((sampleData as any).invoice.items.length)
     : (element.sampleRows ?? 3);
   const rowsFirst = getRowsFittingOnFirstPage(
     element,
@@ -504,6 +504,19 @@ function TableFields({ element }: { element: EditorElement }) {
           width: tableWidth || element.width,
           height: autoHeight,
         },
+        skipHistory: true,
+      }),
+    );
+  };
+
+  const updateColumnLabel = (key: string, label: string) => {
+    const next = cols.map((c) =>
+      c.key === key ? { ...c, label } : c
+    );
+    dispatch(
+      updateElement({
+        id: element.id,
+        changes: { columns: next },
         skipHistory: true,
       }),
     );
@@ -563,6 +576,38 @@ function TableFields({ element }: { element: EditorElement }) {
         Repeat header on each page
       </label>
 
+      <h4 style={{ marginTop: 12 }}>Column Stacking (Clubbing)</h4>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={!!s.clubTax}
+          onChange={(e) =>
+            patchStyles(dispatch, element.id, { clubTax: e.target.checked })
+          }
+        />
+        Club Tax & Tax % (Stack Rate/Percentage)
+      </label>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={!!s.clubQty}
+          onChange={(e) =>
+            patchStyles(dispatch, element.id, { clubQty: e.target.checked })
+          }
+        />
+        Club Qty & Unit (Inline Unit)
+      </label>
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={!!s.clubHsn}
+          onChange={(e) =>
+            patchStyles(dispatch, element.id, { clubHsn: e.target.checked })
+          }
+        />
+        Club Item & HSN/SAC (Inline HSN/SAC)
+      </label>
+
       {paginate && (
         <div className="panel-hint" style={{ marginTop: 8 }}>
           ~{rowsFirst} rows fit on page 1 · ~{rowsCont} on later pages
@@ -600,21 +645,32 @@ function TableFields({ element }: { element: EditorElement }) {
       <label className="field-label">Height (auto)</label>
       <input className="field-input" value={autoHeight} readOnly disabled />
 
-      <label className="field-label">Column Widths</label>
+      <label className="field-label">Column Headers & Widths</label>
       {cols.map((c) => {
         const isVisible = !s.visibleColumns || s.visibleColumns.includes(c.key);
         if (!isVisible) return null;
         return (
-          <label key={c.key} className="field-label" style={{ display: 'block', marginBottom: 8 }}>
-            {c.label}
-            <input
-              type="number"
-              min={48}
-              className="field-input"
-              value={c.width}
-              onChange={(e) => updateColumnWidth(c.key, Number(e.target.value))}
-            />
-          </label>
+          <div key={c.key} className="col-prop-row" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+            <label style={{ flex: 2, display: 'block', fontSize: 11 }}>
+              Header Name ({c.key})
+              <input
+                type="text"
+                className="field-input"
+                value={c.label}
+                onChange={(e) => updateColumnLabel(c.key, e.target.value)}
+              />
+            </label>
+            <label style={{ flex: 1, display: 'block', fontSize: 11 }}>
+              Width (px)
+              <input
+                type="number"
+                min={30}
+                className="field-input"
+                value={c.width}
+                onChange={(e) => updateColumnWidth(c.key, Number(e.target.value))}
+              />
+            </label>
+          </div>
         );
       })}
 
@@ -739,11 +795,11 @@ function MediaSourceFields({ element }: { element: EditorElement }) {
             ? {
                 placeholder:
                   element.type === 'logo'
-                    ? '{{pdf.logo}}'
+                    ? '{{org.logoUrl}}'
                     : element.type === 'qrCode'
-                      ? '{{pdf.qrCode}}'
+                      ? '{{invoice.invoiceNumber}}'
                       : element.type === 'signature'
-                        ? '{{pdf.signature.data}}'
+                        ? '{{invoice.signature.data}}'
                         : element.placeholder,
               }
             : {}),
@@ -826,7 +882,7 @@ function MediaSourceFields({ element }: { element: EditorElement }) {
           <input
             className="field-input"
             value={element.placeholder ?? ''}
-            placeholder="{{pdf.logo}}"
+            placeholder="{{org.logoUrl}}"
             onChange={(e) =>
               dispatch(
                 updateElement({

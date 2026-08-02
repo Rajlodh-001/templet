@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 :root {
   --bg: #f0f2f5;
   --surface: #ffffff;
@@ -613,198 +615,65 @@ button {
   overflow: hidden;
 }
 
-/* Properties */
-.action-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 14px;
+/* Properties & Modals via Tailwind v4 Utilities */
+@utility sidebar-right {
+  @apply w-[300px] bg-white border-l border-slate-200 flex flex-col h-full overflow-y-auto select-none p-5;
+}
+@utility props-section {
+  @apply border-t border-slate-100 pt-4 mt-4 first:border-0 first:pt-0 first:mt-0;
+  & h4 {
+    @apply text-xs font-bold text-slate-800 uppercase tracking-wider mb-3;
+  }
+}
+@utility panel-title {
+  @apply text-sm font-bold text-slate-900 mb-1 tracking-tight;
+}
+@utility panel-hint {
+  @apply text-[11px] text-slate-500 leading-normal mb-4;
+}
+@utility type-badge {
+  @apply inline-block px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-full text-[10px] uppercase font-bold tracking-wider mb-4;
+}
+@utility field-label {
+  @apply text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block;
+}
+@utility field-input {
+  @apply w-full px-2.5 py-1.5 text-xs text-slate-800 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white transition-all mb-4;
+}
+@utility field-textarea {
+  @apply h-auto p-2.5 resize-y;
+}
+@utility field-grid {
+  @apply grid grid-cols-2 gap-2;
+  & label {
+    @apply flex flex-col gap-1 text-[11px] font-bold text-slate-500 uppercase tracking-wider;
+  }
+}
+@utility checkbox-row {
+  @apply flex items-center gap-2 text-xs text-slate-700 mb-3 hover:text-slate-900 cursor-pointer;
+}
+@utility style-toggles {
+  @apply flex gap-1 my-2;
+  & button {
+    @apply w-8 h-8 border border-slate-200 text-slate-600 rounded-md font-bold cursor-pointer hover:bg-slate-50 transition-all;
+  }
+  & button.active {
+    @apply bg-slate-950 text-white border-slate-950 hover:bg-slate-800;
+  }
+}
+@utility action-row {
+  @apply flex gap-1 mb-3;
+  & button {
+    @apply inline-flex items-center justify-center w-8 h-8 rounded-md border border-slate-200 text-slate-500 bg-white hover:bg-slate-50 hover:text-slate-800 transition-all cursor-pointer;
+  }
+}
+@utility color-field {
+  @apply flex flex-col gap-2 mb-4;
+  & .react-colorful {
+    @apply w-full! h-[120px]! rounded-lg border border-slate-200/60 overflow-hidden;
+  }
 }
 
-.action-row button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text-muted);
-}
-
-.action-row button:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
-.props-section {
-  margin-bottom: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border);
-}
-
-.props-section h4 {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.field-label {
-  display: block;
-  margin: 8px 0 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.field-input {
-  width: 100%;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-  font-size: 13px;
-}
-
-.field-textarea {
-  height: auto;
-  padding: 8px;
-  resize: vertical;
-}
-
-.field-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.field-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.checkbox-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-  font-size: 13px;
-}
-
-.style-toggles {
-  display: flex;
-  gap: 4px;
-  margin: 8px 0;
-}
-
-.style-toggles button {
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-weight: 700;
-}
-
-.style-toggles button.active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-
-.color-picker-wrap,
-.color-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.color-field .react-colorful,
-.color-picker-wrap .react-colorful {
-  width: 100% !important;
-  height: 120px !important;
-}
-
-/* Modal */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 100;
-  padding: 24px;
-}
-
-.modal {
-  width: min(860px, 100%);
-  max-height: 85vh;
-  background: var(--surface);
-  border-radius: 12px;
-  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.2);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.icon-btn {
-  padding: 6px;
-  border-radius: 6px;
-  color: var(--text-muted);
-}
-
-.icon-btn:hover {
-  background: var(--surface-2);
-}
-
-.modal-desc {
-  margin: 0;
-  padding: 12px 20px 0;
-  font-size: 13px;
-  color: var(--text-muted);
-}
-
-.modal-actions {
-  display: flex;
-  gap: 8px;
-  padding: 12px 20px;
-}
-
-.html-preview {
-  margin: 0 20px 20px;
-  padding: 14px;
-  background: #0f172a;
-  color: #e2e8f0;
-  border-radius: 8px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow: auto;
-  flex: 1;
-  white-space: pre-wrap;
-}
 
 @media (max-width: 1100px) {
   :root {

@@ -13,6 +13,7 @@ import type {
 import { PAPER_SIZES } from '../utils/pageSizes';
 import { cloneElements, createElementFromType, createId } from '../utils/elements';
 import pdfTemplate from '../data/pdf-template.json';
+import flowTemplate from '../data/flow-template.json';
 import pageSettingsData from '../data/page-settings.json';
 
 const MAX_HISTORY = 50;
@@ -25,11 +26,15 @@ function deepClone<T>(value: T): T {
 
 function snapshotFrom(state: {
   elements: EditorElement[];
+  absoluteElements: EditorElement[];
+  flowElements: EditorElement[];
   background: BackgroundSettings;
   page: PageSettings;
 }): EditorSnapshot {
   return {
     elements: deepClone(state.elements),
+    absoluteElements: deepClone(state.absoluteElements),
+    flowElements: deepClone(state.flowElements),
     background: deepClone(state.background),
     page: deepClone(state.page),
   };
@@ -39,10 +44,16 @@ export interface EditorState {
   page: PageSettings;
   background: BackgroundSettings;
   elements: EditorElement[];
+  absoluteElements: EditorElement[];
+  flowElements: EditorElement[];
   selection: string[];
   clipboard: EditorElement[];
   history: EditorSnapshot[];
   future: EditorSnapshot[];
+  absoluteHistory: EditorSnapshot[];
+  absoluteFuture: EditorSnapshot[];
+  flowHistory: EditorSnapshot[];
+  flowFuture: EditorSnapshot[];
   zoom: number;
   pan: { x: number; y: number };
   leftPanel: LeftPanelTab;
@@ -50,6 +61,7 @@ export interface EditorState {
   guides: GuideLine[];
   previewMode: boolean;
   generatedHtml: string;
+  editorMode: 'absolute' | 'flow';
 }
 
 const initialPage: PageSettings = {
@@ -65,15 +77,41 @@ const initialPage: PageSettings = {
   snapToObjects: pageSettingsData.snapToObjects,
   gridSize: pageSettingsData.gridSize,
 };
+const savedStateStr = typeof window !== 'undefined' ? localStorage.getItem('omnibill_template_state') : null;
+let savedState: any = null;
+try {
+  if (savedStateStr) {
+    savedState = JSON.parse(savedStateStr);
+  }
+} catch (e) {
+  console.error('Error loading template state from localStorage', e);
+}
+
+const loadedMode = savedState?.editorMode ?? 'absolute';
+
+// Self-healing migration for local storage elements from previous sessions
+const savedFlowElements = savedState?.flowElements;
+const hasOldAbsoluteInFlow = Array.isArray(savedFlowElements) && savedFlowElements.some((e: any) => e.id && e.id.startsWith('el-'));
+const flowElementsDefault = hasOldAbsoluteInFlow || !savedFlowElements ? (flowTemplate.elements as EditorElement[]) : savedFlowElements;
+
+const savedAbsoluteElements = savedState?.absoluteElements;
+const hasOldFlowInAbsolute = Array.isArray(savedAbsoluteElements) && savedAbsoluteElements.some((e: any) => e.id && e.id.startsWith('flow-'));
+const absoluteElementsDefault = hasOldFlowInAbsolute || !savedAbsoluteElements ? (pdfTemplate.elements as EditorElement[]) : savedAbsoluteElements;
 
 const initialState: EditorState = {
-  page: initialPage,
-  background: pdfTemplate.background as BackgroundSettings,
-  elements: pdfTemplate.elements as EditorElement[],
+  page: savedState?.page ?? initialPage,
+  background: savedState?.background ?? (pdfTemplate.background as BackgroundSettings),
+  elements: loadedMode === 'flow' ? flowElementsDefault : absoluteElementsDefault,
+  absoluteElements: absoluteElementsDefault,
+  flowElements: flowElementsDefault,
   selection: [],
   clipboard: [],
   history: [],
   future: [],
+  absoluteHistory: savedState?.absoluteHistory ?? [],
+  absoluteFuture: savedState?.absoluteFuture ?? [],
+  flowHistory: savedState?.flowHistory ?? [],
+  flowFuture: savedState?.flowFuture ?? [],
   zoom: 0.75,
   pan: { x: 0, y: 0 },
   leftPanel: 'sections',
@@ -81,12 +119,20 @@ const initialState: EditorState = {
   guides: [],
   previewMode: false,
   generatedHtml: '',
+  editorMode: loadedMode,
 };
 
 function pushHistory(state: EditorState) {
-  state.history.push(snapshotFrom(state));
-  if (state.history.length > MAX_HISTORY) state.history.shift();
-  state.future = [];
+  const currentSnapshot = snapshotFrom(state);
+  if (state.editorMode === 'absolute') {
+    state.absoluteHistory.push(currentSnapshot);
+    if (state.absoluteHistory.length > MAX_HISTORY) state.absoluteHistory.shift();
+    state.absoluteFuture = [];
+  } else {
+    state.flowHistory.push(currentSnapshot);
+    if (state.flowHistory.length > MAX_HISTORY) state.flowHistory.shift();
+    state.flowFuture = [];
+  }
 }
 
 const editorSlice = createSlice({
@@ -113,6 +159,71 @@ const editorSlice = createSlice({
     },
     setGeneratedHtml(state, action: PayloadAction<string>) {
       state.generatedHtml = action.payload;
+    },
+    setEditorMode(state, action: PayloadAction<'absolute' | 'flow'>) {
+      const prevMode = state.editorMode;
+      const currentMode = action.payload;
+      if (prevMode === currentMode) return;
+      
+      if (prevMode === 'absolute') {
+        state.absoluteElements = deepClone(state.elements);
+      } else {
+        state.flowElements = deepClone(state.elements);
+      }
+      
+      state.editorMode = currentMode;
+      if (currentMode === 'absolute') {
+        const hasOldFlow = state.absoluteElements.some((e) => e.id && e.id.startsWith('flow-'));
+        state.elements = hasOldFlow 
+          ? deepClone(pdfTemplate.elements as EditorElement[]) 
+          : deepClone(state.absoluteElements);
+      } else {
+        const hasOldAbsolute = state.flowElements.some((e) => e.id && e.id.startsWith('el-'));
+        state.elements = hasOldAbsolute 
+          ? deepClone(flowTemplate.elements as EditorElement[]) 
+          : deepClone(state.flowElements);
+      }
+      state.selection = [];
+    },
+    moveElementUp(state, action: PayloadAction<string>) {
+      pushHistory(state);
+      const targetId = action.payload;
+      const el = state.elements.find((e) => e.id === targetId);
+      if (!el) return;
+      const section = el.section ?? 'start';
+      const sectionEls = state.elements
+        .filter((e) => (e.section ?? 'start') === section)
+        .sort((a, b) => a.zIndex - b.zIndex);
+      const idx = sectionEls.findIndex((e) => e.id === targetId);
+      if (idx > 0) {
+        const prevEl = sectionEls[idx - 1];
+        const tempZ = el.zIndex;
+        el.zIndex = prevEl.zIndex;
+        prevEl.zIndex = tempZ;
+        if (el.zIndex === prevEl.zIndex) {
+          el.zIndex = tempZ - 1;
+        }
+      }
+    },
+    moveElementDown(state, action: PayloadAction<string>) {
+      pushHistory(state);
+      const targetId = action.payload;
+      const el = state.elements.find((e) => e.id === targetId);
+      if (!el) return;
+      const section = el.section ?? 'start';
+      const sectionEls = state.elements
+        .filter((e) => (e.section ?? 'start') === section)
+        .sort((a, b) => a.zIndex - b.zIndex);
+      const idx = sectionEls.findIndex((e) => e.id === targetId);
+      if (idx !== -1 && idx < sectionEls.length - 1) {
+        const nextEl = sectionEls[idx + 1];
+        const tempZ = el.zIndex;
+        el.zIndex = nextEl.zIndex;
+        nextEl.zIndex = tempZ;
+        if (el.zIndex === nextEl.zIndex) {
+          el.zIndex = tempZ + 1;
+        }
+      }
     },
     updatePageSettings(state, action: PayloadAction<Partial<PageSettings>>) {
       pushHistory(state);
@@ -341,23 +452,47 @@ const editorSlice = createSlice({
       if (el) el.locked = !el.locked;
     },
     undo(state) {
-      if (!state.history.length) return;
-      const current = snapshotFrom(state);
-      const prev = state.history.pop()!;
-      state.future.push(current);
-      state.elements = prev.elements;
-      state.background = prev.background;
-      state.page = prev.page;
+      if (state.editorMode === 'absolute') {
+        if (!state.absoluteHistory.length) return;
+        const current = snapshotFrom(state);
+        const prev = state.absoluteHistory.pop()!;
+        state.absoluteFuture.push(current);
+        state.elements = prev.elements;
+        state.absoluteElements = prev.absoluteElements;
+        state.background = prev.background;
+        state.page = prev.page;
+      } else {
+        if (!state.flowHistory.length) return;
+        const current = snapshotFrom(state);
+        const prev = state.flowHistory.pop()!;
+        state.flowFuture.push(current);
+        state.elements = prev.elements;
+        state.flowElements = prev.flowElements;
+        state.background = prev.background;
+        state.page = prev.page;
+      }
       state.selection = [];
     },
     redo(state) {
-      if (!state.future.length) return;
-      const current = snapshotFrom(state);
-      const next = state.future.pop()!;
-      state.history.push(current);
-      state.elements = next.elements;
-      state.background = next.background;
-      state.page = next.page;
+      if (state.editorMode === 'absolute') {
+        if (!state.absoluteFuture.length) return;
+        const current = snapshotFrom(state);
+        const next = state.absoluteFuture.pop()!;
+        state.absoluteHistory.push(current);
+        state.elements = next.elements;
+        state.absoluteElements = next.absoluteElements;
+        state.background = next.background;
+        state.page = next.page;
+      } else {
+        if (!state.flowFuture.length) return;
+        const current = snapshotFrom(state);
+        const next = state.flowFuture.pop()!;
+        state.flowHistory.push(current);
+        state.elements = next.elements;
+        state.flowElements = next.flowElements;
+        state.background = next.background;
+        state.page = next.page;
+      }
       state.selection = [];
     },
     loadTemplate(
@@ -373,6 +508,18 @@ const editorSlice = createSlice({
       state.background = action.payload.background;
       if (action.payload.page) Object.assign(state.page, action.payload.page);
       state.selection = [];
+    },
+    resetTemplate(state) {
+      pushHistory(state);
+      state.page = deepClone(initialPage);
+      state.background = deepClone(pdfTemplate.background as BackgroundSettings);
+      state.absoluteElements = deepClone(pdfTemplate.elements as EditorElement[]);
+      state.flowElements = deepClone(flowTemplate.elements as EditorElement[]);
+      state.elements = state.editorMode === 'flow' 
+        ? deepClone(flowTemplate.elements as EditorElement[])
+        : deepClone(pdfTemplate.elements as EditorElement[]);
+      state.selection = [];
+      localStorage.removeItem('omnibill_template_state');
     },
     saveSnapshot(state) {
       // no-op marker — callers export JSON/HTML from current state
@@ -416,6 +563,10 @@ export const {
   undo,
   redo,
   loadTemplate,
+  resetTemplate,
+  setEditorMode,
+  moveElementUp,
+  moveElementDown,
 } = editorSlice.actions;
 
 export default editorSlice.reducer;

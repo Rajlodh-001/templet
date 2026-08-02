@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.12.0",
+    "@tailwindcss/vite": "^4.3.3",
     "konva": "^10.3.0",
     "lucide-react": "^1.27.0",
     "react": "^19.2.7",
@@ -19,6 +20,7 @@
     "react-hook-form": "^7.83.0",
     "react-konva": "^19.2.5",
     "react-redux": "^9.3.0",
+    "tailwindcss": "^4.3.3",
     "uuid": "^14.0.1"
   },
   "devDependencies": {

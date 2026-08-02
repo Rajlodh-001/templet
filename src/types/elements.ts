@@ -41,6 +41,9 @@ export interface ElementStyles {
   rowHeight?: number;
   visibleColumns?: string[];
   objectFit?: 'contain' | 'cover' | 'fill';
+  clubTax?: boolean;
+  clubQty?: boolean;
+  clubHsn?: boolean;
 }
 
 export interface TableColumn {

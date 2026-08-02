@@ -11,12 +11,12 @@ export function BackgroundPanel() {
     dispatch(updateBackground(changes));
 
   return (
-    <div className="panel">
-      <h3 className="panel-title">Background</h3>
+    <div className="p-5 flex-1 overflow-auto flex flex-col">
+      <h3 className="text-sm font-bold text-slate-900 mb-4 tracking-tight">Background</h3>
 
-      <label className="field-label">Type</label>
+      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Type</label>
       <select
-        className="field-input"
+        className="w-full px-2.5 py-1.5 text-xs text-slate-850 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:shadow-xs transition-all mb-4 cursor-pointer"
         value={background.type}
         onChange={(e) => set({ type: e.target.value as BackgroundSettings['type'] })}
       >
@@ -28,14 +28,16 @@ export function BackgroundPanel() {
 
       {(background.type === 'color' || background.type === 'image') && (
         <>
-          <label className="field-label">Colour</label>
-          <div className="color-picker-wrap">
-            <HexColorPicker
-              color={background.color}
-              onChange={(color) => set({ color })}
-            />
+          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Colour</label>
+          <div className="flex flex-col gap-2.5 mb-4">
+            <div className="w-full flex justify-center py-2 bg-slate-50 border border-slate-200/50 rounded-lg shadow-inner">
+              <HexColorPicker
+                color={background.color}
+                onChange={(color) => set({ color })}
+              />
+            </div>
             <input
-              className="field-input"
+              className="w-full px-2.5 py-1.5 text-xs text-slate-850 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:shadow-xs transition-all"
               value={background.color}
               onChange={(e) => set({ color: e.target.value })}
             />
@@ -45,9 +47,9 @@ export function BackgroundPanel() {
 
       {background.type === 'image' && (
         <>
-          <label className="field-label">Image URL</label>
+          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Image URL</label>
           <input
-            className="field-input"
+            className="w-full px-2.5 py-1.5 text-xs text-slate-850 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:shadow-xs transition-all mb-4"
             placeholder="https://..."
             value={background.imageUrl ?? ''}
             onChange={(e) => set({ imageUrl: e.target.value })}
@@ -57,9 +59,9 @@ export function BackgroundPanel() {
 
       {background.type === 'svg' && (
         <>
-          <label className="field-label">SVG Content</label>
+          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">SVG Content</label>
           <textarea
-            className="field-input field-textarea"
+            className="w-full px-2.5 py-1.5 text-xs font-mono text-slate-850 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:shadow-xs transition-all mb-4"
             rows={5}
             placeholder="<svg>...</svg>"
             value={background.svgContent ?? ''}
@@ -70,18 +72,18 @@ export function BackgroundPanel() {
 
       {background.type === 'pdf' && (
         <>
-          <label className="field-label">PDF Preview URL</label>
+          <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">PDF Preview URL</label>
           <input
-            className="field-input"
+            className="w-full px-2.5 py-1.5 text-xs text-slate-850 bg-slate-50 border border-slate-200 rounded-md outline-none hover:bg-slate-100/50 hover:border-slate-300 focus:border-indigo-500 focus:bg-white focus:shadow-xs transition-all mb-1"
             placeholder="https://.../preview.png"
             value={background.pdfPreviewUrl ?? ''}
             onChange={(e) => set({ pdfPreviewUrl: e.target.value })}
           />
-          <p className="panel-hint">Use a rendered page image as a design guide.</p>
+          <p className="text-[10px] text-slate-500 leading-normal mb-4">Use a rendered page image as a design guide.</p>
         </>
       )}
 
-      <label className="field-label">Opacity</label>
+      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 block">Opacity</label>
       <input
         type="range"
         min={0}
@@ -89,6 +91,7 @@ export function BackgroundPanel() {
         step={0.05}
         value={background.opacity}
         onChange={(e) => set({ opacity: Number(e.target.value) })}
+        className="w-full h-1 bg-slate-100 hover:bg-slate-200 rounded-lg appearance-none cursor-pointer focus:outline-none accent-indigo-650 mb-4"
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import type { EditorElement, TableColumn } from '../types';
+import sampleData from '../data/sample-data.json';
 
 export const MIN_COL_WIDTH = 36;
 
@@ -8,11 +9,101 @@ export function getVisibleColumns(el: EditorElement): TableColumn[] {
   );
 }
 
-/** Height is always derived from header + sample rows. */
-export function getTableAutoHeight(el: Pick<EditorElement, 'styles' | 'sampleRows'>): number {
+function estimateLineCount(text: string, colWidth: number, fontSize: number): number {
+  const lines = text.split('\n');
+  let totalLines = 0;
+  const avgCharWidth = fontSize * 0.55;
+  const maxCharsPerLine = Math.max(5, Math.floor((colWidth - 16) / avgCharWidth));
+  
+  for (const line of lines) {
+    if (line.length === 0) {
+      totalLines += 1;
+    } else {
+      totalLines += Math.ceil(line.length / maxCharsPerLine);
+    }
+  }
+  return totalLines;
+}
+
+function getSampleCellValue(colKey: string, index: number, isClubTax: boolean, isClubQty: boolean, isClubHsn: boolean): string {
+  const items = (sampleData as any).invoice?.items ?? [];
+  const item = items[index];
+  if (colKey === 'index') return String(index + 1);
+  if (!item) return '—';
+  
+  if (colKey === 'name') {
+    let val = item.name + (item.description ? `\n${item.description}` : '');
+    if (isClubHsn) {
+      const hsnVal = item.hsnSac ?? item.hsn ?? item.hsn_sac;
+      if (hsnVal) {
+        val += `\nHSN/SAC: ${hsnVal}`;
+      }
+    }
+    return val;
+  }
+  if (colKey === 'taxRate') {
+    return item.taxRate ? `${parseFloat(item.taxRate)}%` : '0%';
+  }
+  if (colKey === 'taxAmount') {
+    const base = item.taxAmount ? `₹ ${parseFloat(item.taxAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+    if (isClubTax && item.taxRate) {
+      return `${base}\n(${parseFloat(item.taxRate)}%)`;
+    }
+    return base;
+  }
+  if (colKey === 'quantity') {
+    const qty = item.quantity ? parseFloat(item.quantity) : 0;
+    if (isClubQty && item.unit) {
+      return `${qty}\n${item.unit}`;
+    }
+    return String(qty);
+  }
+  if (colKey === 'unitPrice') {
+    return item.unitPrice ? `₹ ${parseFloat(item.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  if (colKey === 'lineSubTotal') {
+    return item.lineSubTotal ? `₹ ${parseFloat(item.lineSubTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  if (colKey === 'lineTotal') {
+    return item.lineTotal ? `₹ ${parseFloat(item.lineTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '₹ 0.00';
+  }
+  
+  return String(item[colKey] ?? '—');
+}
+
+export function getTableAutoHeight(el: EditorElement): number {
   const rowH = el.styles.rowHeight ?? 36;
-  const rows = el.sampleRows ?? 3;
-  return rowH * (1 + rows);
+  const sampleRows = el.sampleRows ?? 3;
+  const isClubTax = !!el.styles.clubTax;
+  const isClubQty = !!el.styles.clubQty;
+  const isClubHsn = !!el.styles.clubHsn;
+  
+  const baseCols = getVisibleColumns(el);
+  const cols = baseCols.filter(col => {
+    if (col.key === 'taxRate' && isClubTax) return false;
+    if (col.key === 'unit' && isClubQty) return false;
+    const isHsnKey = ['hsnsac', 'hsn', 'hsn_sac'].includes(col.key.toLowerCase());
+    if (isHsnKey && isClubHsn) return false;
+    return true;
+  });
+  
+  const fontSize = el.styles.fontSize ?? 11;
+  let totalH = rowH; // Header row
+  
+  for (let ri = 0; ri < sampleRows; ri++) {
+    let maxH = rowH;
+    cols.forEach((col) => {
+      const text = getSampleCellValue(col.key, ri, isClubTax, isClubQty, isClubHsn);
+      const lines = estimateLineCount(text, col.width, fontSize);
+      const cellH = lines * fontSize * 1.35 + 12;
+      if (cellH > maxH) {
+        maxH = cellH;
+      }
+    });
+    totalH += Math.round(maxH);
+  }
+  
+  return totalH;
 }
 
 export function sumColumnWidths(columns: TableColumn[]): number {

@@ -14,7 +14,7 @@ function textStyles(el: EditorElement): Record<string, string | number | undefin
     'text-align': el.styles.align,
     color: el.styles.color,
     'white-space': 'pre-wrap',
-    overflow: 'hidden',
+    overflow: el.autoHeight ? 'visible' : 'hidden',
   };
 }
 

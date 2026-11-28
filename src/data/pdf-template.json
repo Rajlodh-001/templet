@@ -195,7 +195,7 @@
     {
       "id": "el-total-1",
       "type": "variable",
-      "section": "end",
+      "section": "bottom",
       "x": 520,
       "y": 460,
       "width": 230,
@@ -218,7 +218,7 @@
     {
       "id": "el-qr-1",
       "type": "qrCode",
-      "section": "end",
+      "section": "bottom",
       "x": 40,
       "y": 520,
       "width": 100,
@@ -240,7 +240,7 @@
     {
       "id": "el-signature-1",
       "type": "signature",
-      "section": "end",
+      "section": "bottom",
       "x": 540,
       "y": 540,
       "width": 200,

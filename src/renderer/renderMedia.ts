@@ -22,6 +22,8 @@ export function renderMediaElement(
         `<svg${attrs} width="100%" height="100%" style="display:block;max-width:100%;max-height:100%" preserveAspectRatio="xMidYMid meet">`,
     );
     return `<div style="${baseAbsoluteStyle(el, {
+      height: `${el.height}px`,
+      'min-height': undefined,
       overflow: 'hidden',
       display: 'flex',
       'align-items': 'center',

@@ -1,6 +1,5 @@
 import { Eye, EyeOff, Lock, Unlock } from 'lucide-react';
-import { DOCUMENT_SECTIONS } from '../../architecture/sections';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import { getSectionAccent, useAppDispatch, useAppSelector, useResolvedTheme } from '../../hooks';
 import {
   setActiveSection,
   setSelection,
@@ -13,25 +12,35 @@ import { resolveSection } from '../../utils/pagination';
 
 export function LayersPanel() {
   const dispatch = useAppDispatch();
-  const { elements, selection, activeSection } = useAppSelector((s) => s.editor);
+  const { elements, sections, selection, activeSection } = useAppSelector((s) => s.editor);
+  const resolvedTheme = useResolvedTheme();
 
   return (
     <div className="panel">
       <h3 className="panel-title">Layers</h3>
       <p className="panel-hint">
-        Grouped by bill part. Move items between <strong>Page</strong>, <strong>Start</strong>,{' '}
-        <strong>Table</strong>, and <strong>End</strong> here.
+        Grouped by document flow section. Move items between sections here, or from the Flow panel.
       </p>
 
       <div className="layers-by-section">
-        {DOCUMENT_SECTIONS.map((sec) => {
+        {sections.map((sec) => {
           const list = elements
             .filter((e) => resolveSection(e) === sec.id)
             .sort((a, b) => b.zIndex - a.zIndex);
           const open = activeSection === sec.id;
 
           return (
-            <div key={sec.id} className={`layer-group ${open ? 'open' : ''}`}>
+            <div
+              key={sec.id}
+              className={`layer-group ${open ? 'open' : ''} ${sec.enabled ? '' : 'disabled'}`}
+              style={{
+                ['--section-accent' as string]: getSectionAccent(
+                  sec.id,
+                  sec.accent,
+                  resolvedTheme,
+                ),
+              }}
+            >
               <button
                 type="button"
                 className="layer-group-header"
@@ -66,7 +75,7 @@ export function LayersPanel() {
                             )
                           }
                         >
-                          {DOCUMENT_SECTIONS.map((s) => (
+                          {sections.map((s) => (
                             <option key={s.id} value={s.id}>
                               {s.label}
                             </option>

@@ -1,4 +1,10 @@
-import type { EditorElement } from '../types';
+import type { EditorElement, TableColumn } from '../types';
+import {
+  formatCellValue,
+  getCellValue,
+  getVisibleColumns,
+  isCellChecked,
+} from '../utils/table';
 import { escapeHtml } from './helpers';
 
 export interface RenderTableOptions {
@@ -7,13 +13,37 @@ export interface RenderTableOptions {
   /** CSS left margin when flowing */
   marginLeft?: number;
   width?: number;
+  /** Preview mode: emit real rows instead of Handlebars placeholders. */
+  rows?: Record<string, unknown>[];
+  /** Preview mode: omit the header on continuation pages when repeatHeader is off. */
+  showHeader?: boolean;
+}
+
+function cellStyle(el: EditorElement, col: TableColumn): string {
+  const borderColor = el.styles.borderColor ?? '#e5e7eb';
+  const extra = col.type === 'checkbox' ? 'text-align:center;' : '';
+  return `padding:8px;border-bottom:1px solid ${borderColor};${extra}`;
+}
+
+function handlebarsCell(col: TableColumn): string {
+  const path = (col.dataKey ?? col.key).trim() || col.key;
+  if (col.type === 'checkbox') {
+    return `<input type="checkbox" disabled {{#if ${path}}}checked{{/if}}>`;
+  }
+  return `{{${path}}}`;
+}
+
+function previewCell(row: Record<string, unknown>, col: TableColumn): string {
+  const value = getCellValue(row, col);
+  if (col.type === 'checkbox') {
+    return `<input type="checkbox" disabled${isCellChecked(value) ? ' checked' : ''}>`;
+  }
+  return escapeHtml(formatCellValue(value, col));
 }
 
 export function renderTable(el: EditorElement, options: RenderTableOptions = {}): string {
   const layout = options.layout ?? 'absolute';
-  const cols = (el.columns ?? []).filter(
-    (c) => !el.styles.visibleColumns || el.styles.visibleColumns.includes(c.key),
-  );
+  const cols = getVisibleColumns(el);
   const rowHeight = el.styles.rowHeight ?? 36;
   const headerBg = el.styles.headerBackgroundColor ?? '#111827';
   const headerColor = el.styles.headerTextColor ?? '#ffffff';
@@ -28,24 +58,40 @@ export function renderTable(el: EditorElement, options: RenderTableOptions = {})
   const headerCells = cols
     .map(
       (c) =>
-        `<th style="padding:8px;text-align:left;border-bottom:1px solid ${borderColor};width:${c.width}px">${escapeHtml(c.label)}</th>`,
+        `<th style="padding:8px;text-align:${c.type === 'checkbox' ? 'center' : 'left'};border-bottom:1px solid ${borderColor};width:${c.width}px">${escapeHtml(c.label)}</th>`,
     )
     .join('');
 
-  const bodyCells = cols
-    .map((c) => `<td style="padding:8px;border-bottom:1px solid ${borderColor}">{{${c.key}}}</td>`)
-    .join('');
+  const bodyCells = cols.map((c) => `<td style="${cellStyle(el, c)}">${handlebarsCell(c)}</td>`).join('');
 
   const theadStyle = repeatHeader ? 'display:table-header-group;' : 'display:table-row-group;';
+  const showHeader = options.showHeader ?? true;
+
+  const headerHtml = showHeader
+    ? `<thead style="${theadStyle}">
+      <tr style="background:${headerBg};color:${headerColor};height:${rowHeight}px">${headerCells}</tr>
+    </thead>`
+    : '';
+
+  const bodyHtml = options.rows
+    ? options.rows
+        .map(
+          (row, i) =>
+            `<tr style="height:${rowHeight}px;page-break-inside:avoid;break-inside:avoid;background:${
+              i % 2 === 0 ? altRow : '#ffffff'
+            }">${cols
+              .map((c) => `<td style="${cellStyle(el, c)}">${previewCell(row, c)}</td>`)
+              .join('')}</tr>`,
+        )
+        .join('\n')
+    : `{{#each pdf.items}}
+      <tr style="height:${rowHeight}px;page-break-inside:avoid;break-inside:avoid;background:{{#if @even}}${altRow}{{else}}#ffffff{{/if}}">${bodyCells}</tr>
+      {{/each}}`;
 
   const tableHtml = `<table class="pdf-data-table" style="width:100%;border-collapse:collapse;font-family:${fontFamily};font-size:${fontSize}px;color:${color}">
-    <thead style="${theadStyle}">
-      <tr style="background:${headerBg};color:${headerColor};height:${rowHeight}px">${headerCells}</tr>
-    </thead>
+    ${headerHtml}
     <tbody>
-      {{#each pdf.items}}
-      <tr style="height:${rowHeight}px;page-break-inside:avoid;break-inside:avoid;background:{{#if @even}}${altRow}{{else}}#ffffff{{/if}}">${bodyCells}</tr>
-      {{/each}}
+      ${bodyHtml}
     </tbody>
   </table>`;
 

@@ -1,13 +1,23 @@
 import { Group, Rect, Text, Line, Ellipse, Image as KonvaImage } from 'react-konva';
-import type { EditorElement } from '../../types';
+import type { DemoLength, EditorElement } from '../../types';
 import sampleData from '../../data/sample-data.json';
+import { DUMMY_DATASETS, resolveDummyPath } from '../../data/dummy-data';
+import { getElementAutoHeight } from '../../utils/autoHeight';
 import { TableCanvasElement } from './TableCanvasElement';
 import { getPermanentPreviewUrl, isPermanentMedia } from '../../utils/media';
 import { useHtmlImage } from '../../utils/media';
 
-function resolvePreviewValue(placeholder?: string, label?: string): string {
+function resolvePreviewValue(
+  placeholder?: string,
+  label?: string,
+  demoMode?: DemoLength | null,
+): string {
   if (!placeholder) return label ?? '';
   const path = placeholder.replace(/[{}]/g, '').trim();
+  if (demoMode) {
+    const value = resolveDummyPath(path, DUMMY_DATASETS[demoMode]);
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : (label ?? path);
+  }
   const parts = path.split('.');
   let cur: unknown = sampleData;
   for (const p of parts) {
@@ -29,6 +39,10 @@ interface Props {
   onChange: (changes: Partial<EditorElement>, skipHistory?: boolean) => void;
   onDragEnd: () => void;
   onColumnResizeActive?: (active: boolean) => void;
+  /** Focused-section editing: fade elements outside the active section. */
+  dimmed?: boolean;
+  /** Dummy-data length used for content previews. */
+  demoMode?: DemoLength | null;
 }
 
 function MediaPlaceholder({
@@ -123,8 +137,16 @@ export function CanvasElement({
   onChange,
   onDragEnd,
   onColumnResizeActive,
+  dimmed = false,
+  demoMode = null,
 }: Props) {
   if (!el.visible) return null;
+
+  const showContent = previewMode || !!demoMode;
+  const displayLabel = showContent
+    ? resolvePreviewValue(el.placeholder, el.label ?? el.content, demoMode)
+    : (el.label ?? el.content ?? el.type.toUpperCase());
+  const renderedHeight = getElementAutoHeight(el, displayLabel);
 
   if (el.type === 'table') {
     return (
@@ -135,9 +157,13 @@ export function CanvasElement({
         onChange={onChange}
         onDragEnd={onDragEnd}
         onColumnResizeActive={onColumnResizeActive}
+        dimmed={dimmed}
+        demoMode={demoMode}
       />
     );
   }
+
+  const opacity = (el.styles.opacity ?? 1) * (dimmed ? 0.32 : 1);
 
   const handleTransformEnd = (e: { target: import('konva/lib/Node').Node }) => {
     const node = e.target;
@@ -149,7 +175,7 @@ export function CanvasElement({
       x: node.x(),
       y: node.y(),
       width: Math.max(10, (node.width() || el.width) * scaleX),
-      height: Math.max(4, (node.height() || el.height) * scaleY),
+      height: Math.max(4, (node.height() || renderedHeight) * scaleY),
       rotation: node.rotation(),
     });
   };
@@ -160,10 +186,10 @@ export function CanvasElement({
     x: el.x,
     y: el.y,
     width: el.width,
-    height: el.height,
+    height: renderedHeight,
     rotation: el.rotation,
-    opacity: el.styles.opacity ?? 1,
-    draggable: !el.locked,
+    opacity,
+    draggable: !el.locked && !dimmed,
     onClick: (e: { evt: MouseEvent; cancelBubble: boolean }) => {
       e.cancelBubble = true;
       onSelect({ id: el.id, shiftKey: e.evt.shiftKey });
@@ -178,10 +204,6 @@ export function CanvasElement({
     },
     onTransformEnd: handleTransformEnd,
   };
-
-  const displayLabel = previewMode
-    ? resolvePreviewValue(el.placeholder, el.label ?? el.content)
-    : el.label ?? el.content ?? el.type.toUpperCase();
 
   switch (el.type) {
     case 'logo':
@@ -211,11 +233,11 @@ export function CanvasElement({
           radiusX={el.width / 2}
           radiusY={el.height / 2}
           rotation={el.rotation}
-          opacity={el.styles.opacity ?? 1}
+          opacity={opacity}
           fill={el.styles.fill ?? '#e5e7eb'}
           stroke={isSelected ? '#3b82f6' : (el.styles.stroke ?? '#9ca3af')}
           strokeWidth={el.styles.strokeWidth ?? 1}
-          draggable={!el.locked}
+          draggable={!el.locked && !dimmed}
           onClick={(e) => {
             e.cancelBubble = true;
             onSelect({ id: el.id, shiftKey: e.evt.shiftKey });
@@ -274,7 +296,7 @@ export function CanvasElement({
         <Group {...common}>
           <Rect
             width={el.width}
-            height={Math.max(el.height, 20)}
+            height={Math.max(renderedHeight, 20)}
             fill={isSelected ? 'rgba(59,130,246,0.08)' : 'rgba(0,0,0,0.001)'}
             stroke={isSelected ? '#3b82f6' : undefined}
             strokeWidth={isSelected ? 1 : 0}
@@ -282,7 +304,7 @@ export function CanvasElement({
           <Text
             text={String(displayLabel ?? '')}
             width={el.width}
-            height={el.height}
+            height={renderedHeight}
             fontFamily={el.styles.fontFamily?.split(',')[0] ?? 'Arial'}
             fontSize={el.styles.fontSize ?? 14}
             fontStyle={`${el.styles.fontStyle === 'italic' ? 'italic' : 'normal'} ${

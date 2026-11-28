@@ -1,9 +1,9 @@
 import { useForm } from 'react-hook-form';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { HexColorPicker } from 'react-colorful';
 import { useAppDispatch, useAppSelector } from '../../hooks';
 import { FONT_FAMILIES } from '../../utils/pageSizes';
-import type { EditorElement, ElementStyles } from '../../types';
+import type { EditorElement, ElementStyles, SectionId, TableColumn } from '../../types';
 import {
   Copy,
   Trash2,
@@ -13,6 +13,7 @@ import {
   SendToBack,
   ChevronUp,
   ChevronDown,
+  Plus,
 } from 'lucide-react';
 import {
   bringForward,
@@ -22,25 +23,33 @@ import {
   lockSelected,
   sendBackward,
   sendToBack,
+  setContinuationOption,
   unlockSelected,
   updateElement,
   updatePageSettings,
 } from '../../store/editorSlice';
+import { getElementAutoHeight } from '../../utils/autoHeight';
 import {
+  createColumnFromPreset,
   getTableAutoHeight,
   getVisibleColumns,
+  moveColumn,
   scaleColumnsToWidth,
   sumColumnWidths,
+  TABLE_COLUMN_PRESETS,
 } from '../../utils/table';
+import { getTableRows } from '../../utils/tableData';
 import { readFileAsDataUrl, readFileAsText } from '../../utils/media';
 import {
   estimatePageCount,
+  getContinuationOptions,
   getRowsFittingOnContinuationPage,
   getRowsFittingOnFirstPage,
+  measureBottomHeight,
   measurePageBands,
   measureStartHeight,
+  resolveSection,
 } from '../../utils/pagination';
-import sampleData from '../../data/sample-data.json';
 
 export function PropertiesPanel() {
   const { elements, selection } = useAppSelector((s) => s.editor);
@@ -144,17 +153,33 @@ function ActionButtons({ multi }: { multi?: boolean }) {
 
 function CommonFields({ element }: { element: EditorElement }) {
   const dispatch = useAppDispatch();
+  const sections = useAppSelector((s) => s.editor.sections);
   const isTable = element.type === 'table';
+  const autoHeight = element.autoHeight !== false;
   const { register, watch, reset } = useForm({
     values: {
       x: Math.round(element.x),
       y: Math.round(element.y),
       width: Math.round(element.width),
-      height: Math.round(isTable ? getTableAutoHeight(element) : element.height),
+      height: Math.round(
+        isTable
+          ? getTableAutoHeight(element)
+          : element.autoHeight === false
+            ? element.height
+            : getElementAutoHeight(element),
+      ),
+      autoHeight: element.autoHeight !== false,
       rotation: Math.round(element.rotation),
       opacity: element.styles.opacity ?? 1,
     },
   });
+
+  // `reset` is a new function on every render — keep it in a ref so the sync
+  // effect only runs when the element's form values actually change.
+  const resetRef = useRef(reset);
+  resetRef.current = reset;
+  const elementRef = useRef(element);
+  elementRef.current = element;
 
   useEffect(() => {
     const sub = watch((vals) => {
@@ -174,6 +199,7 @@ function CommonFields({ element }: { element: EditorElement }) {
               y: Number(vals.y),
               width,
               height: getTableAutoHeight(element),
+              autoHeight: true,
               rotation: Number(vals.rotation),
               columns,
               styles: { opacity: Number(vals.opacity) },
@@ -184,6 +210,10 @@ function CommonFields({ element }: { element: EditorElement }) {
         return;
       }
 
+      const autoHeight = vals.autoHeight !== false;
+      const height = autoHeight
+        ? Math.round(getElementAutoHeight({ ...element, autoHeight: true }))
+        : Number(vals.height);
       dispatch(
         updateElement({
           id: element.id,
@@ -191,7 +221,8 @@ function CommonFields({ element }: { element: EditorElement }) {
             x: Number(vals.x),
             y: Number(vals.y),
             width: Number(vals.width),
-            height: Number(vals.height),
+            height,
+            autoHeight,
             rotation: Number(vals.rotation),
             styles: { opacity: Number(vals.opacity) },
           },
@@ -203,29 +234,71 @@ function CommonFields({ element }: { element: EditorElement }) {
   }, [watch, dispatch, element, isTable]);
 
   useEffect(() => {
-    reset({
-      x: Math.round(element.x),
-      y: Math.round(element.y),
-      width: Math.round(element.width),
-      height: Math.round(isTable ? getTableAutoHeight(element) : element.height),
-      rotation: Math.round(element.rotation),
-      opacity: element.styles.opacity ?? 1,
+    // Calling reset emits a `values` event that the watcher above hears, so
+    // keep this effect keyed only on the values we actually display.
+    const el = elementRef.current;
+    resetRef.current({
+      x: Math.round(el.x),
+      y: Math.round(el.y),
+      width: Math.round(el.width),
+      height: Math.round(
+        isTable
+          ? getTableAutoHeight(el)
+          : el.autoHeight === false
+            ? el.height
+            : getElementAutoHeight(el),
+      ),
+      autoHeight: el.autoHeight !== false,
+      rotation: Math.round(el.rotation),
+      opacity: el.styles.opacity ?? 1,
     });
   }, [
     element.id,
+    element.type,
     element.x,
     element.y,
     element.width,
     element.height,
     element.rotation,
-    element.styles.opacity,
-    element.styles.rowHeight,
+    element.autoHeight,
+    element.content,
+    element.placeholder,
+    element.label,
     element.sampleRows,
+    element.styles.opacity,
+    element.styles.fontSize,
+    element.styles.fontFamily,
+    element.styles.lineHeight,
+    element.styles.rowHeight,
     isTable,
-    reset,
   ]);
 
   return (
+    <>
+    <div className="props-section">
+      <h4>Section</h4>
+      <select
+        className="field-input"
+        value={resolveSection(element)}
+        onChange={(e) =>
+          dispatch(
+            updateElement({
+              id: element.id,
+              changes: { section: e.target.value as SectionId },
+            }),
+          )
+        }
+      >
+        {sections.map((sec) => (
+          <option key={sec.id} value={sec.id}>
+            {sec.label}
+          </option>
+        ))}
+      </select>
+      <p className="panel-hint" style={{ margin: '6px 0 0' }}>
+        Determines where this element prints in the document flow.
+      </p>
+    </div>
     <div className="props-section">
       <h4>Position & Size</h4>
       <div className="field-grid">
@@ -242,11 +315,11 @@ function CommonFields({ element }: { element: EditorElement }) {
           <input type="number" className="field-input" {...register('width', { valueAsNumber: true })} />
         </label>
         <label>
-          H {isTable ? '(auto)' : ''}
+          H {autoHeight ? '(auto)' : ''}
           <input
             type="number"
             className="field-input"
-            disabled={isTable}
+            disabled={autoHeight}
             {...register('height', { valueAsNumber: true })}
           />
         </label>
@@ -271,7 +344,16 @@ function CommonFields({ element }: { element: EditorElement }) {
           />
         </label>
       </div>
+      <label className="auto-height-toggle" title="Height follows content; width stays fixed.">
+        <input
+          type="checkbox"
+          disabled={isTable}
+          {...register('autoHeight')}
+        />
+        {isTable ? 'Auto height (rows)' : 'Auto height — fixed width'}
+      </label>
     </div>
+    </>
   );
 }
 
@@ -459,54 +541,105 @@ function TableFields({ element }: { element: EditorElement }) {
   const dispatch = useAppDispatch();
   const page = useAppSelector((s) => s.editor.page);
   const allElements = useAppSelector((s) => s.editor.elements);
+  const sections = useAppSelector((s) => s.editor.sections);
+  const demoMode = useAppSelector((s) => s.editor.demoMode);
   const s = element.styles;
   const cols = element.columns ?? [];
   const visible = getVisibleColumns(element);
-  const autoHeight = getTableAutoHeight(element);
-  const paginate = element.paginate !== false;
-  const repeatHeader = element.repeatHeader !== false;
-  const headerBand = measurePageBands(allElements, page).headerBand;
-  const footerBand = measurePageBands(allElements, page).footerBand;
-  const firstTopH = measureStartHeight(allElements, headerBand);
-  const sampleItemCount = Array.isArray((sampleData as { pdf?: { items?: unknown[] } }).pdf?.items)
-    ? ((sampleData as { pdf: { items: unknown[] } }).pdf.items.length)
-    : (element.sampleRows ?? 3);
+  const sampleItemCount = getTableRows(demoMode).length || element.sampleRows || 3;
+  const autoHeight = getTableAutoHeight(element, sampleItemCount);
+  const options = getContinuationOptions(sections, element);
+  const paginate = options.enabled;
+  const repeatHeader = options.repeatHeader;
+  const reserves = { top: options.topReserve, bottom: options.bottomReserve };
+  const bands = measurePageBands(allElements, page, sections);
+  const firstTopH = measureStartHeight(allElements, bands.headerBand, sections);
   const rowsFirst = getRowsFittingOnFirstPage(
     element,
     page,
-    headerBand,
-    footerBand,
+    bands.headerBand,
+    bands.footerBand,
     firstTopH,
+    reserves,
   );
-  const rowsCont = getRowsFittingOnContinuationPage(element, page, headerBand, footerBand);
+  const rowsCont = getRowsFittingOnContinuationPage(
+    element,
+    page,
+    bands.headerBand,
+    bands.footerBand,
+    reserves,
+  );
   const pagesEst = estimatePageCount(
     element,
     page,
     sampleItemCount,
-    headerBand,
-    footerBand,
+    bands.headerBand,
+    bands.footerBand,
     firstTopH,
+    reserves,
+    measureBottomHeight(allElements, sections),
   );
 
-  const updateColumnWidth = (key: string, width: number) => {
-    const next = cols.map((c) =>
-      c.key === key ? { ...c, width: Math.max(48, width) } : c,
+  const isColumnVisible = (col: TableColumn) =>
+    !s.visibleColumns || s.visibleColumns.includes(col.key);
+  const visibleKeys = () => cols.filter(isColumnVisible).map((c) => c.key);
+  const heightFor = (nextStyles: EditorElement['styles'], _nextCols: TableColumn[]) =>
+    getTableAutoHeight(
+      { styles: nextStyles, sampleRows: element.sampleRows },
+      sampleItemCount,
     );
-    const vis = next.filter(
-      (c) => !s.visibleColumns || s.visibleColumns.includes(c.key),
+
+  const applyColumns = (nextCols: TableColumn[], nextVisibleKeys?: string[]) => {
+    const styles = nextVisibleKeys ? { ...s, visibleColumns: nextVisibleKeys } : s;
+    const vis = nextCols.filter(
+      (c) => !styles.visibleColumns || styles.visibleColumns.includes(c.key),
     );
-    const tableWidth = sumColumnWidths(vis);
     dispatch(
       updateElement({
         id: element.id,
         changes: {
-          columns: next,
-          width: tableWidth || element.width,
-          height: autoHeight,
+          columns: nextCols,
+          styles,
+          width: sumColumnWidths(vis) || element.width,
+          height: heightFor(styles, nextCols),
         },
         skipHistory: true,
       }),
     );
+  };
+
+  const updateColumn = (key: string, patch: Partial<TableColumn>) =>
+    applyColumns(cols.map((c) => (c.key === key ? { ...c, ...patch } : c)));
+  const updateColumnWidth = (key: string, width: number) =>
+    updateColumn(key, { width: Math.max(48, width) });
+
+  const toggleColumn = (key: string) => {
+    const keys = visibleKeys();
+    const next = keys.includes(key)
+      ? keys.filter((k) => k !== key)
+      : cols.filter((c) => keys.includes(c.key) || c.key === key).map((c) => c.key);
+    if (!next.length) return;
+    applyColumns(cols, next);
+  };
+
+  const addColumn = (key: string) => {
+    const column = createColumnFromPreset(key, cols);
+    applyColumns([...cols, column], [...visibleKeys(), column.key]);
+  };
+
+  const removeColumn = (key: string) => {
+    if (cols.length <= 1) return;
+    applyColumns(
+      cols.filter((c) => c.key !== key),
+      visibleKeys().filter((k) => k !== key),
+    );
+  };
+
+  const shiftColumn = (key: string, direction: -1 | 1) => {
+    const from = cols.findIndex((c) => c.key === key);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= cols.length) return;
+    applyColumns(moveColumn(cols, from, to));
   };
 
   const setTableWidth = (width: number) => {
@@ -530,35 +663,21 @@ function TableFields({ element }: { element: EditorElement }) {
         table stay after all rows.
       </p>
 
-      <h4 style={{ marginTop: 12 }}>Pagination</h4>
+      <h4 style={{ marginTop: 12 }}>Continuation (table section)</h4>
       <label className="checkbox-row">
         <input
           type="checkbox"
           checked={paginate}
-          onChange={(e) =>
-            dispatch(
-              updateElement({
-                id: element.id,
-                changes: { paginate: e.target.checked },
-              }),
-            )
-          }
+          onChange={(e) => dispatch(setContinuationOption({ enabled: e.target.checked }))}
         />
-        Auto page break when rows overflow
+        Continue rows onto later pages
       </label>
       <label className="checkbox-row">
         <input
           type="checkbox"
           checked={repeatHeader}
           disabled={!paginate}
-          onChange={(e) =>
-            dispatch(
-              updateElement({
-                id: element.id,
-                changes: { repeatHeader: e.target.checked },
-              }),
-            )
-          }
+          onChange={(e) => dispatch(setContinuationOption({ repeatHeader: e.target.checked }))}
         />
         Repeat header on each page
       </label>
@@ -567,26 +686,40 @@ function TableFields({ element }: { element: EditorElement }) {
         <div className="panel-hint" style={{ marginTop: 8 }}>
           ~{rowsFirst} rows fit on page 1 · ~{rowsCont} on later pages
           <br />
-          Sample data ({sampleItemCount} rows) ≈ {pagesEst} page{pagesEst === 1 ? '' : 's'}
+          {demoMode ? `Dummy ${demoMode}` : 'Sample data'} ({sampleItemCount} rows) ≈ {pagesEst} page{pagesEst === 1 ? '' : 's'}
         </div>
       )}
 
-      <label className="field-label">Bottom reserve (px)</label>
-      <input
-        type="number"
-        className="field-input"
-        disabled={!paginate}
-        value={element.paginationBottomReserve ?? 40}
-        onChange={(e) =>
-          dispatch(
-            updateElement({
-              id: element.id,
-              changes: { paginationBottomReserve: Number(e.target.value) },
-              skipHistory: true,
-            }),
-          )
-        }
-      />
+      <div className="field-grid">
+        <label>
+          Top reserve (px)
+          <input
+            type="number"
+            min={0}
+            className="field-input"
+            disabled={!paginate}
+            value={options.topReserve}
+            onChange={(e) =>
+              dispatch(setContinuationOption({ topReserve: Math.max(0, Number(e.target.value)) }))
+            }
+          />
+        </label>
+        <label>
+          Bottom reserve (px)
+          <input
+            type="number"
+            min={0}
+            className="field-input"
+            disabled={!paginate}
+            value={options.bottomReserve}
+            onChange={(e) =>
+              dispatch(
+                setContinuationOption({ bottomReserve: Math.max(0, Number(e.target.value)) }),
+              )
+            }
+          />
+        </label>
+      </div>
 
       <label className="field-label">Table Width</label>
       <input
@@ -600,23 +733,124 @@ function TableFields({ element }: { element: EditorElement }) {
       <label className="field-label">Height (auto)</label>
       <input className="field-input" value={autoHeight} readOnly disabled />
 
-      <label className="field-label">Column Widths</label>
-      {cols.map((c) => {
-        const isVisible = !s.visibleColumns || s.visibleColumns.includes(c.key);
-        if (!isVisible) return null;
-        return (
-          <label key={c.key} className="field-label" style={{ display: 'block', marginBottom: 8 }}>
-            {c.label}
-            <input
-              type="number"
-              min={48}
-              className="field-input"
-              value={c.width}
-              onChange={(e) => updateColumnWidth(c.key, Number(e.target.value))}
-            />
-          </label>
-        );
-      })}
+      <div className="table-columns-head">
+        <label className="field-label" style={{ marginBottom: 0 }}>
+          Columns &amp; data
+        </label>
+        <span className="panel-hint">This order is the HTML order.</span>
+      </div>
+      <div className="table-columns-editor">
+        {cols.map((c, index) => {
+          const isVisible = isColumnVisible(c);
+          return (
+            <div key={c.key} className={`table-column-row${isVisible ? '' : ' hidden'}`}>
+              <div className="table-column-top">
+                <label className="column-visible" title={isVisible ? 'Hide column' : 'Show column'}>
+                  <input
+                    type="checkbox"
+                    checked={isVisible}
+                    onChange={() => toggleColumn(c.key)}
+                    aria-label={`Show ${c.label}`}
+                  />
+                </label>
+                <input
+                  className="field-input column-label"
+                  value={c.label}
+                  onChange={(e) => updateColumn(c.key, { label: e.target.value })}
+                  aria-label="Column label"
+                />
+                <button
+                  type="button"
+                  className="icon-btn tiny"
+                  title="Move column earlier"
+                  disabled={index === 0}
+                  onClick={() => shiftColumn(c.key, -1)}
+                >
+                  <ChevronUp size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn tiny"
+                  title="Move column later"
+                  disabled={index === cols.length - 1}
+                  onClick={() => shiftColumn(c.key, 1)}
+                >
+                  <ChevronDown size={13} />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn tiny"
+                  title="Remove column"
+                  disabled={cols.length <= 1}
+                  onClick={() => removeColumn(c.key)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+              <div className="table-column-grid">
+                <label>
+                  <span>Data field</span>
+                  <input
+                    className="field-input"
+                    value={c.dataKey ?? c.key}
+                    onChange={(e) =>
+                      updateColumn(c.key, { dataKey: e.target.value.trim() || undefined })
+                    }
+                    aria-label={`${c.label} data field`}
+                  />
+                </label>
+                <label>
+                  <span>Type</span>
+                  <select
+                    className="field-input"
+                    value={c.type ?? 'text'}
+                    onChange={(e) =>
+                      updateColumn(c.key, { type: e.target.value as TableColumn['type'] })
+                    }
+                    aria-label={`${c.label} type`}
+                  >
+                    <option value="text">Text</option>
+                    <option value="number">Number</option>
+                    <option value="currency">Currency</option>
+                    <option value="percent">Percent</option>
+                    <option value="checkbox">Checkbox</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Width</span>
+                  <input
+                    type="number"
+                    min={48}
+                    className="field-input"
+                    value={c.width}
+                    onChange={(e) => updateColumnWidth(c.key, Number(e.target.value))}
+                    aria-label={`${c.label} width`}
+                  />
+                </label>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="preset-add">
+        <Plus size={14} />
+        <select
+          className="field-input"
+          defaultValue=""
+          onChange={(e) => {
+            if (e.target.value) addColumn(e.target.value);
+            e.target.value = '';
+          }}
+          aria-label="Add a preset column"
+        >
+          <option value="">Add column...</option>
+          {TABLE_COLUMN_PRESETS.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <label className="field-label">Header Colour</label>
       <ColorField
@@ -652,18 +886,21 @@ function TableFields({ element }: { element: EditorElement }) {
               id: element.id,
               changes: {
                 styles: { rowHeight },
-                height: rowHeight * (1 + (element.sampleRows ?? 3)),
+                height: rowHeight * (1 + sampleItemCount),
               },
               skipHistory: true,
             }),
           );
         }}
       />
-      <label className="field-label">Sample Rows (editor preview)</label>
+      <label className="field-label">Fallback rows (no data)</label>
+      <p className="panel-hint" style={{ marginTop: -4 }}>
+        Canvas and HTML preview use the selected dataset's row count.
+      </p>
       <input
         type="number"
         min={1}
-        max={20}
+        max={100}
         className="field-input"
         value={element.sampleRows ?? 3}
         onChange={(e) => {
@@ -674,46 +911,14 @@ function TableFields({ element }: { element: EditorElement }) {
               id: element.id,
               changes: {
                 sampleRows,
-                height: rowHeight * (1 + sampleRows),
+                height: rowHeight * (1 + sampleItemCount),
               },
               skipHistory: true,
             }),
           );
         }}
       />
-      <label className="field-label">Visible Columns</label>
-      {cols.map((c) => {
-        const isVisible = !s.visibleColumns || s.visibleColumns.includes(c.key);
-        return (
-          <label key={c.key} className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={isVisible}
-              onChange={() => {
-                const currentCols = s.visibleColumns ?? cols.map((x) => x.key);
-                const nextKeys = isVisible
-                  ? currentCols.filter((k) => k !== c.key)
-                  : [...currentCols, c.key];
-                const visibleCols = cols.filter((col) => nextKeys.includes(col.key));
-                const tableWidth = sumColumnWidths(visibleCols);
-                const rowHeight = s.rowHeight ?? 36;
-                dispatch(
-                  updateElement({
-                    id: element.id,
-                    changes: {
-                      styles: { visibleColumns: nextKeys },
-                      width: tableWidth || element.width,
-                      height: rowHeight * (1 + (element.sampleRows ?? 3)),
-                    },
-                    skipHistory: true,
-                  }),
-                );
-              }}
-            />
-            {c.label}
-          </label>
-        );
-      })}
+      <p className="panel-hint">Show / hide columns in the Columns &amp; data list above.</p>
     </div>
   );
 }

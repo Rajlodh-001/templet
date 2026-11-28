@@ -1,6 +1,82 @@
-import type { EditorElement, TableColumn } from '../types';
+import type { EditorElement, TableColumn, TableColumnType } from '../types';
 
 export const MIN_COL_WIDTH = 36;
+
+export interface TableColumnPreset {
+  key: string;
+  label: string;
+  width: number;
+  type: TableColumnType;
+}
+
+/** Ready-made billing columns exposed in the table Properties panel. */
+export const TABLE_COLUMN_PRESETS: TableColumnPreset[] = [
+  { key: 'description', label: 'Description', width: 314, type: 'text' },
+  { key: 'qty', label: 'Qty', width: 90, type: 'number' },
+  { key: 'price', label: 'Price', width: 120, type: 'currency' },
+  { key: 'gstRate', label: 'GST Rate (%)', width: 100, type: 'percent' },
+  { key: 'taxAmount', label: 'Tax Amount', width: 120, type: 'currency' },
+  { key: 'amount', label: 'Amount', width: 120, type: 'currency' },
+  { key: 'total', label: 'Total', width: 130, type: 'currency' },
+  { key: 'selected', label: 'Select', width: 64, type: 'checkbox' },
+];
+
+export function createColumnFromPreset(key: string, existing: TableColumn[]): TableColumn {
+  const preset = TABLE_COLUMN_PRESETS.find((p) => p.key === key) ?? TABLE_COLUMN_PRESETS[0];
+  const taken = new Set(existing.map((c) => c.key));
+  let unique = preset.key;
+  let n = 2;
+  while (taken.has(unique)) {
+    unique = `${preset.key}${n}`;
+    n += 1;
+  }
+  return {
+    key: unique,
+    label: preset.label,
+    width: preset.width,
+    type: preset.type,
+    dataKey: preset.key,
+  };
+}
+
+/** Read a cell through the optional data path so custom columns work everywhere. */
+export function getCellValue(
+  row: Record<string, unknown>,
+  column: TableColumn,
+): unknown {
+  const path = (column.dataKey ?? column.key).trim();
+  if (!path) return undefined;
+  if (!path.includes('.')) return row[path];
+  return path.split('.').reduce<unknown>((value, part) => {
+    if (value && typeof value === 'object' && part in (value as Record<string, unknown>)) {
+      return (value as Record<string, unknown>)[part];
+    }
+    return undefined;
+  }, row);
+}
+
+export function isCellChecked(value: unknown): boolean {
+  return value === true || value === 1 || value === '1' || value === 'true' || value === 'yes';
+}
+
+export function formatCellValue(value: unknown, column: TableColumn): string {
+  if (column.type === 'checkbox') return isCellChecked(value) ? '✓' : '';
+  if (value === undefined || value === null) return '';
+  return String(value);
+}
+
+export function moveColumn(
+  columns: TableColumn[],
+  from: number,
+  to: number,
+): TableColumn[] {
+  if (from < 0 || from >= columns.length || to < 0 || to >= columns.length || from === to) {
+    return columns;
+  }
+  const next = [...columns];
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  return next;
+}
 
 export function getVisibleColumns(el: EditorElement): TableColumn[] {
   return (el.columns ?? []).filter(
@@ -9,9 +85,12 @@ export function getVisibleColumns(el: EditorElement): TableColumn[] {
 }
 
 /** Height is always derived from header + sample rows. */
-export function getTableAutoHeight(el: Pick<EditorElement, 'styles' | 'sampleRows'>): number {
+export function getTableAutoHeight(
+  el: Pick<EditorElement, 'styles' | 'sampleRows'>,
+  rowsOverride?: number,
+): number {
   const rowH = el.styles.rowHeight ?? 36;
-  const rows = el.sampleRows ?? 3;
+  const rows = rowsOverride ?? el.sampleRows ?? 3;
   return rowH * (1 + rows);
 }
 

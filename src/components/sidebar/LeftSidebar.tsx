@@ -29,7 +29,6 @@ import { BackgroundPanel } from './BackgroundPanel';
 import { VariablesPanel } from './VariablesPanel';
 import { AssetsPanel } from './AssetsPanel';
 import { SectionsPanel } from './SectionsPanel';
-import { DOCUMENT_SECTIONS } from '../../architecture/sections';
 
 const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   Image,
@@ -49,7 +48,7 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
 };
 
 const TABS: { id: LeftPanelTab; label: string; icon: ComponentType<{ size?: number }> }[] = [
-  { id: 'sections', label: 'Bill', icon: LayoutTemplate },
+  { id: 'sections', label: 'Flow', icon: LayoutTemplate },
   { id: 'components', label: 'Components', icon: Square },
   { id: 'layers', label: 'Layers', icon: Layers },
   { id: 'background', label: 'Background', icon: PaintBucket },
@@ -61,6 +60,7 @@ export function LeftSidebar() {
   const dispatch = useAppDispatch();
   const leftPanel = useAppSelector((s) => s.editor.leftPanel);
   const activeSection = useAppSelector((s) => s.editor.activeSection);
+  const sections = useAppSelector((s) => s.editor.sections);
 
   return (
     <aside className="sidebar sidebar-left">
@@ -89,7 +89,7 @@ export function LeftSidebar() {
             <p className="panel-hint">
               Adding into:{' '}
               <strong>
-                {DOCUMENT_SECTIONS.find((s) => s.id === activeSection)?.label ?? activeSection}
+                {sections.find((s) => s.id === activeSection)?.label ?? activeSection}
               </strong>
             </p>
             <div className="component-grid">

@@ -13,7 +13,9 @@ export function baseAbsoluteStyle(el: EditorElement, extra: Record<string, strin
     left: `${el.x}px`,
     top: `${el.y}px`,
     width: `${el.width}px`,
-    height: `${el.height}px`,
+    // Auto-height elements keep a fixed width and grow below their minimum.
+    height: el.autoHeight ? undefined : `${el.height}px`,
+    'min-height': el.autoHeight ? `${el.height}px` : undefined,
     transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
     opacity: el.styles.opacity !== undefined && el.styles.opacity !== 1 ? el.styles.opacity : undefined,
     'box-sizing': 'border-box',

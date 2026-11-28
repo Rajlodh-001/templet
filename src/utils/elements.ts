@@ -54,6 +54,9 @@ export function createElementFromType(
     locked: false,
     zIndex: 1,
     section: overrides.section ?? defaultSectionForType(type),
+    autoHeight:
+      overrides.autoHeight ??
+      ['text', 'richText', 'header', 'footer', 'variable', 'table', 'signature'].includes(type),
     styles: { opacity: 1 },
     ...overrides,
   };
@@ -261,6 +264,14 @@ export function createElementFromType(
         },
       };
   }
+}
+
+/** Older templates have no autoHeight flag — infer a sensible default. */
+export function normalizeAutoHeight(elements: EditorElement[]): EditorElement[] {
+  const textLike = new Set(['text', 'richText', 'header', 'footer', 'variable', 'table', 'signature']);
+  return elements.map((el) =>
+    el.autoHeight === undefined ? { ...el, autoHeight: textLike.has(el.type) } : el,
+  );
 }
 
 export function cloneElements(elements: EditorElement[], offset = 20): EditorElement[] {

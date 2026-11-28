@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Group, Rect, Text, Line } from 'react-konva';
 import type Konva from 'konva';
-import type { EditorElement, TableColumn } from '../../types';
+import type { DemoLength, EditorElement, TableColumn } from '../../types';
 import {
+  formatCellValue,
+  getCellValue,
   getTableAutoHeight,
   getVisibleColumns,
+  isCellChecked,
   MIN_COL_WIDTH,
   resizeColumnDivider,
   resizeLastColumn,
   scaleColumnsToWidth,
   sumColumnWidths,
 } from '../../utils/table';
+import { getTableRows } from '../../utils/tableData';
 
 interface Props {
   element: EditorElement;
@@ -19,6 +23,8 @@ interface Props {
   onChange: (changes: Partial<EditorElement>, skipHistory?: boolean) => void;
   onDragEnd: () => void;
   onColumnResizeActive?: (active: boolean) => void;
+  dimmed?: boolean;
+  demoMode?: DemoLength | null;
 }
 
 const HANDLE_HIT = 14;
@@ -39,6 +45,8 @@ export function TableCanvasElement({
   onChange,
   onDragEnd,
   onColumnResizeActive,
+  dimmed = false,
+  demoMode = null,
 }: Props) {
   const groupRef = useRef<Konva.Group>(null);
   const sessionRef = useRef<ResizeSession | null>(null);
@@ -54,8 +62,9 @@ export function TableCanvasElement({
   const displayEl = { ...el, columns: displayColumns };
   const cols = getVisibleColumns(displayEl);
   const rowH = el.styles.rowHeight ?? 36;
-  const sampleRows = el.sampleRows ?? 3;
-  const height = getTableAutoHeight(el);
+  const rows = getTableRows(demoMode);
+  const sampleRows = rows.length || el.sampleRows || 3;
+  const height = getTableAutoHeight(el, sampleRows);
   const tableWidth = draft?.width ?? (sumColumnWidths(cols) || el.width);
 
   const colPositions = useMemo(() => {
@@ -150,9 +159,11 @@ export function TableCanvasElement({
   }
 
   useEffect(() => {
+    const remove = removeWindowListeners.current;
+    const notifyResizeEnd = onColumnResizeActiveRef.current;
     return () => {
-      removeWindowListeners.current();
-      onColumnResizeActiveRef.current?.(false);
+      remove();
+      notifyResizeEnd?.(false);
     };
   }, []);
 
@@ -200,8 +211,8 @@ export function TableCanvasElement({
       width={tableWidth}
       height={height}
       rotation={el.rotation}
-      opacity={el.styles.opacity ?? 1}
-      draggable={!el.locked && !isResizingCol}
+      opacity={(el.styles.opacity ?? 1) * (dimmed ? 0.32 : 1)}
+      draggable={!el.locked && !dimmed && !isResizingCol}
       onClick={(e) => {
         e.cancelBubble = true;
         onSelect({ id: el.id, shiftKey: e.evt.shiftKey });
@@ -258,6 +269,7 @@ export function TableCanvasElement({
           fontSize={el.styles.fontSize ?? 12}
           fontStyle="bold"
           fill={el.styles.headerTextColor ?? '#ffffff'}
+          align={cols.find((c) => c.key === col.key)?.type === 'checkbox' ? 'center' : 'left'}
           listening={false}
           ellipsis
           wrap="none"
@@ -266,32 +278,72 @@ export function TableCanvasElement({
 
       {Array.from({ length: sampleRows }).map((_, ri) => {
         const ry = rowH + ri * rowH;
+        const row = rows[ri] ?? {};
         return (
           <Group key={ri} listening={false}>
             <Rect
               y={ry}
               width={tableWidth}
               height={rowH}
-              fill={ri % 2 === 1 ? (el.styles.alternateRowColor ?? '#f9fafb') : '#ffffff'}
+              fill={ri % 2 === 0 ? (el.styles.alternateRowColor ?? '#f9fafb') : '#ffffff'}
             />
             <Line
               points={[0, ry + rowH, tableWidth, ry + rowH]}
               stroke={el.styles.borderColor ?? '#e5e7eb'}
               strokeWidth={1}
             />
-            {colPositions.map((col) => (
-              <Text
-                key={`${ri}-${col.key}`}
-                x={col.x + 8}
-                y={ry + (rowH - (el.styles.fontSize ?? 12)) / 2}
-                width={Math.max(8, col.width - 16)}
-                text={col.key === 'description' ? 'Sample Item' : '—'}
-                fontSize={el.styles.fontSize ?? 12}
-                fill={el.styles.color ?? '#111827'}
-                ellipsis
-                wrap="none"
-              />
-            ))}
+            {colPositions.map((col) => {
+              const column = cols.find((c) => c.key === col.key);
+              if (!column) return null;
+              const value = getCellValue(row, column);
+              if (column.type === 'checkbox') {
+                const boxSize = Math.min(14, Math.max(10, rowH - 10));
+                const boxX = col.x + (col.width - boxSize) / 2;
+                const boxY = ry + (rowH - boxSize) / 2;
+                return (
+                  <Group key={`${ri}-${col.key}`}>
+                    <Rect
+                      x={boxX}
+                      y={boxY}
+                      width={boxSize}
+                      height={boxSize}
+                      fill="#ffffff"
+                      stroke={el.styles.borderColor ?? '#9ca3af'}
+                      strokeWidth={1}
+                    />
+                    {isCellChecked(value) && (
+                      <Line
+                        points={[
+                          boxX + 2,
+                          boxY + boxSize / 2,
+                          boxX + boxSize * 0.4,
+                          boxY + boxSize - 2,
+                          boxX + boxSize - 2,
+                          boxY + 2,
+                        ]}
+                        stroke="#2563eb"
+                        strokeWidth={2}
+                        lineCap="round"
+                        lineJoin="round"
+                      />
+                    )}
+                  </Group>
+                );
+              }
+              return (
+                <Text
+                  key={`${ri}-${col.key}`}
+                  x={col.x + 8}
+                  y={ry + (rowH - (el.styles.fontSize ?? 12)) / 2}
+                  width={Math.max(8, col.width - 16)}
+                  text={formatCellValue(value, column)}
+                  fontSize={el.styles.fontSize ?? 12}
+                  fill={el.styles.color ?? '#111827'}
+                  ellipsis
+                  wrap="none"
+                />
+              );
+            })}
           </Group>
         );
       })}

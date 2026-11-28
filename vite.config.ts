@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true, // listen on LAN so other devices can connect
-    port: 5173,
+    port: 5174,
   },
 })

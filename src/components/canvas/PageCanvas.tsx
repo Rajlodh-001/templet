@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage, Layer, Rect, Line, Text, Transformer, Group } from 'react-konva';
 import type Konva from 'konva';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import {
+  getSectionAccent,
+  useAppDispatch,
+  useAppSelector,
+  useCanvasPalette,
+  useResolvedTheme,
+} from '../../hooks';
 import {
   clearSelection,
+  setFocusMode,
   setGuides,
   setPan,
   setSelection,
@@ -11,30 +18,53 @@ import {
   toggleSelection,
   updateElement,
 } from '../../store/editorSlice';
+import { DEFAULT_SAFE_AREA, isSectionEnabled } from '../../architecture/sections';
 import { snapPosition } from '../../utils/snap';
 import { CanvasElement } from './CanvasElement';
 import {
-  estimatePageCount,
+  getContinuationOptions,
+  getFlowLayout,
   getFlowTable,
   getRowsFittingOnFirstPage,
+  measureBottomHeight,
   measurePageBands,
   measureStartHeight,
+  resolveSection,
 } from '../../utils/pagination';
+import { getTableAutoHeight } from '../../utils/table';
 import sampleData from '../../data/sample-data.json';
+import { DUMMY_DATASETS } from '../../data/dummy-data';
+import { PageFlowPreview } from './PageFlowPreview';
 
 const RULER = 24;
 
 export function PageCanvas() {
   const dispatch = useAppDispatch();
-  const { page, background, elements, selection, zoom, pan, guides, previewMode } = useAppSelector(
-    (s) => s.editor,
-  );
+  const {
+    page,
+    background,
+    elements,
+    sections,
+    selection,
+    zoom,
+    pan,
+    guides,
+    previewMode,
+    activeSection,
+    focusMode,
+    demoMode,
+  } = useAppSelector((s) => s.editor);
+  const palette = useCanvasPalette();
+  const resolvedTheme = useResolvedTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const trRef = useRef<Konva.Transformer>(null);
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [isPanning, setIsPanning] = useState(false);
   const [columnResizeActive, setColumnResizeActive] = useState(false);
+  // Full-colour canvas is the default. Dummy data previews the whole template,
+  // so it suppresses focus dimming even if a section was focused beforehand.
+  const showAllSections = !focusMode || !!demoMode;
   const panStart = useRef({ x: 0, y: 0, panX: 0, panY: 0 });
 
   useEffect(() => {
@@ -53,40 +83,122 @@ export function PageCanvas() {
     [elements],
   );
 
-  const paginatingTable = useMemo(() => getFlowTable(elements), [elements]);
+  const bands = useMemo(
+    () => measurePageBands(elements, page, sections),
+    [elements, page, sections],
+  );
+  const startH = useMemo(
+    () => measureStartHeight(elements, bands.headerBand, sections),
+    [elements, bands.headerBand, sections],
+  );
+  const paginatingTable = useMemo(
+    () => getFlowTable(elements, sections),
+    [elements, sections],
+  );
 
   const paginationMeta = useMemo(() => {
-    if (!paginatingTable || paginatingTable.paginate === false) return null;
-    const { headerBand, footerBand } = measurePageBands(elements, page);
-    const startH = measureStartHeight(elements, headerBand);
+    if (!paginatingTable) return null;
+    const continuation = getContinuationOptions(sections, paginatingTable);
+    if (!continuation.enabled) return null;
     const rowH = paginatingTable.styles.rowHeight ?? 36;
+    const reserves = {
+      top: continuation.topReserve,
+      bottom: continuation.bottomReserve,
+    };
     const rowsFirst = getRowsFittingOnFirstPage(
       paginatingTable,
       page,
-      headerBand,
-      footerBand,
+      bands.headerBand,
+      bands.footerBand,
       startH,
+      reserves,
     );
-    const breakY = headerBand + startH + rowH * (1 + rowsFirst);
+    const breakY =
+      bands.headerBand + startH + reserves.top + rowH * (1 + rowsFirst);
     const items = (sampleData as { pdf?: { items?: unknown[] } }).pdf?.items;
-    const totalRows = Array.isArray(items) ? items.length : (paginatingTable.sampleRows ?? 3);
-    const pages = estimatePageCount(
+    const totalRows = demoMode
+      ? DUMMY_DATASETS[demoMode].rows
+      : Array.isArray(items)
+        ? items.length
+        : (paginatingTable.sampleRows ?? 3);
+    const layout = getFlowLayout(
       paginatingTable,
       page,
       Math.max(totalRows, rowsFirst + 1),
-      headerBand,
-      footerBand,
+      bands.headerBand,
+      bands.footerBand,
       startH,
+      reserves,
+      measureBottomHeight(elements, sections),
     );
     return {
       breakY,
-      rowsFirst,
-      pages,
-      headerBand,
-      footerBand,
-      repeatHeader: paginatingTable.repeatHeader !== false,
+      rowsFirst: layout.rowsFirst,
+      bottomPage: layout.bottomPage,
+      bottomPushed: !layout.bottomFitsOnLastTablePage,
+      pages: layout.totalPages,
+      repeatHeader: continuation.repeatHeader,
+      reserves,
     };
-  }, [paginatingTable, page, elements]);
+  }, [paginatingTable, sections, elements, page, bands, startH, demoMode]);
+
+  /** Highlighted band for the focused section; page chrome uses its own band overlays. */
+  const focusBand = useMemo(() => {
+    if (showAllSections || activeSection === 'page') return null;
+    const sec = sections.find((s) => s.id === activeSection);
+    if (!sec) return null;
+    if (activeSection === 'start') {
+      return {
+        y: bands.headerBand,
+        height: Math.max(40, startH),
+        label: `${sec.label.toUpperCase()} · once at top`,
+        accent: getSectionAccent(sec.id, sec.accent, resolvedTheme),
+      };
+    }
+    if (activeSection === 'table') {
+      const table = paginatingTable ?? elements.find((e) => e.type === 'table');
+      return {
+        y: table?.y ?? bands.headerBand + startH,
+        height: table ? getTableAutoHeight(table) : 200,
+        label: `${sec.label.toUpperCase()} · flows across pages`,
+        accent: getSectionAccent(sec.id, sec.accent, resolvedTheme),
+      };
+    }
+    const bottom = elements.filter((e) => e.visible && resolveSection(e) === 'bottom');
+    if (!bottom.length) return null;
+    const top = Math.min(...bottom.map((e) => e.y));
+    return {
+      y: top,
+      height: Math.max(40, Math.max(...bottom.map((e) => e.y + e.height)) - top),
+      label: `${sec.label.toUpperCase()} · after all rows`,
+      accent: getSectionAccent(sec.id, sec.accent, resolvedTheme),
+    };
+  }, [
+    showAllSections,
+    activeSection,
+    sections,
+    bands.headerBand,
+    startH,
+    paginatingTable,
+    elements,
+    resolvedTheme,
+  ]);
+
+  const showPageBands =
+    focusMode &&
+    !demoMode &&
+    sections.find((s) => s.id === 'page')?.enabled !== false;
+
+  const safeArea = page.safeArea ?? DEFAULT_SAFE_AREA;
+  const safeRect = {
+    x: safeArea.left,
+    y: bands.headerBand + safeArea.top,
+    width: Math.max(0, page.width - safeArea.left - safeArea.right),
+    height: Math.max(
+      0,
+      page.height - bands.footerBand - safeArea.bottom - (bands.headerBand + safeArea.top),
+    ),
+  };
 
   useEffect(() => {
     const tr = trRef.current;
@@ -190,8 +302,9 @@ export function PageCanvas() {
         <Line
           key={`vx-${x}`}
           points={[x, 0, x, page.height]}
-          stroke={x % (g * 5) === 0 ? '#e5e7eb' : '#f3f4f6'}
+          stroke={x % (g * 5) === 0 ? palette.gridStrong : palette.grid}
           strokeWidth={1}
+          opacity={palette.gridOpacity}
           listening={false}
         />,
       );
@@ -201,14 +314,15 @@ export function PageCanvas() {
         <Line
           key={`hy-${y}`}
           points={[0, y, page.width, y]}
-          stroke={y % (g * 5) === 0 ? '#e5e7eb' : '#f3f4f6'}
+          stroke={y % (g * 5) === 0 ? palette.gridStrong : palette.grid}
           strokeWidth={1}
+          opacity={palette.gridOpacity}
           listening={false}
         />,
       );
     }
     return lines;
-  }, [page.showGrid, page.gridSize, page.width, page.height]);
+  }, [page.showGrid, page.gridSize, page.width, page.height, palette]);
 
   const bgFill =
     background.type === 'color' || !background.imageUrl
@@ -226,8 +340,8 @@ export function PageCanvas() {
                 const x = pageOffsetX - RULER + i * 50 * zoom;
                 return (
                   <g key={i}>
-                    <line x1={x} y1={RULER - 8} x2={x} y2={RULER} stroke="#94a3b8" />
-                    <text x={x + 2} y={12} fontSize={9} fill="#64748b">
+                    <line x1={x} y1={RULER - 8} x2={x} y2={RULER} stroke={palette.rulerLine} />
+                    <text x={x + 2} y={12} fontSize={9} fill={palette.rulerText}>
                       {i * 50}
                     </text>
                   </g>
@@ -241,12 +355,12 @@ export function PageCanvas() {
                 const y = pageOffsetY - RULER + i * 50 * zoom;
                 return (
                   <g key={i}>
-                    <line x1={RULER - 8} y1={y} x2={RULER} y2={y} stroke="#94a3b8" />
+                    <line x1={RULER - 8} y1={y} x2={RULER} y2={y} stroke={palette.rulerLine} />
                     <text
                       x={4}
                       y={y - 2}
                       fontSize={9}
-                      fill="#64748b"
+                      fill={palette.rulerText}
                       transform={`rotate(-90, 10, ${y - 2})`}
                     >
                       {i * 50}
@@ -313,7 +427,7 @@ export function PageCanvas() {
             dispatch(setPan({ x: pan.x - e.evt.deltaX, y: pan.y - e.evt.deltaY }));
           }
         }}
-        style={{ cursor: isPanning ? 'grabbing' : 'default', background: '#e8ecf1' }}
+        style={{ cursor: isPanning ? 'grabbing' : 'default', background: palette.backdrop }}
       >
         <Layer>
           {/* Page shadow */}
@@ -322,7 +436,7 @@ export function PageCanvas() {
             y={4}
             width={page.width}
             height={page.height}
-            fill="rgba(0,0,0,0.08)"
+            fill={palette.pageShadow}
             cornerRadius={1}
             listening={false}
           />
@@ -338,40 +452,84 @@ export function PageCanvas() {
               dispatch(clearSelection());
             }}
           />
-          {/* Section bands: page header / footer */}
-          {paginationMeta && (
+          {/* Page chrome bands + focused section band */}
+          {showPageBands && (
             <Group listening={false}>
               <Rect
                 y={0}
                 width={page.width}
-                height={paginationMeta.headerBand}
-                fill="rgba(15,118,110,0.06)"
+                height={bands.headerBand}
+                fill={palette.bandFill}
               />
               <Text
                 x={8}
                 y={4}
                 text="PAGE (every page · header)"
                 fontSize={10}
-                fill="#0f766e"
+                fill={palette.bandText}
                 fontStyle="bold"
               />
               <Rect
-                y={page.height - paginationMeta.footerBand}
+                y={page.height - bands.footerBand}
                 width={page.width}
-                height={paginationMeta.footerBand}
-                fill="rgba(15,118,110,0.06)"
+                height={bands.footerBand}
+                fill={palette.bandFill}
               />
               <Text
                 x={8}
-                y={page.height - paginationMeta.footerBand + 6}
+                y={page.height - bands.footerBand + 6}
                 text="PAGE (every page · footer)"
                 fontSize={10}
-                fill="#0f766e"
+                fill={palette.bandText}
+                fontStyle="bold"
+              />
+            </Group>
+          )}
+          {focusBand && (
+            <Group listening={false}>
+              <Rect
+                y={focusBand.y}
+                width={page.width}
+                height={focusBand.height}
+                fill={focusBand.accent}
+                opacity={0.08}
+                stroke={focusBand.accent}
+                strokeWidth={1}
+                dash={[6, 4]}
+              />
+              <Rect
+                x={8}
+                y={focusBand.y + 4}
+                width={230}
+                height={18}
+                fill={focusBand.accent}
+                opacity={0.85}
+                cornerRadius={4}
+              />
+              <Text
+                x={12}
+                y={focusBand.y + 7}
+                text={focusBand.label}
+                fontSize={11}
+                fill="#ffffff"
                 fontStyle="bold"
               />
             </Group>
           )}
 
+          {safeRect.width > 0 && safeRect.height > 0 && (
+            <Rect
+              x={safeRect.x}
+              y={safeRect.y}
+              width={safeRect.width}
+              height={safeRect.height}
+              stroke={palette.bandText}
+              strokeWidth={1}
+              opacity={0.3}
+              dash={[6, 5]}
+              listening={false}
+            />
+          )}
           {gridLines}
           {sorted.map((el) => (
             <CanvasElement
@@ -383,6 +541,11 @@ export function PageCanvas() {
               onChange={(changes, skip) => handleChange(el.id, changes, skip)}
               onDragEnd={() => dispatch(setGuides([]))}
               onColumnResizeActive={setColumnResizeActive}
+              dimmed={
+                !isSectionEnabled(sections, resolveSection(el)) ||
+                (!showAllSections && resolveSection(el) !== activeSection)
+              }
+              demoMode={demoMode}
             />
           ))}
           {guides.map((g, i) =>
@@ -390,7 +553,7 @@ export function PageCanvas() {
               <Line
                 key={`g-${i}`}
                 points={[g.position, -20, g.position, page.height + 20]}
-                stroke="#f43f5e"
+                stroke={palette.guide}
                 strokeWidth={1}
                 dash={[4, 4]}
                 listening={false}
@@ -399,7 +562,7 @@ export function PageCanvas() {
               <Line
                 key={`g-${i}`}
                 points={[-20, g.position, page.width + 20, g.position]}
-                stroke="#f43f5e"
+                stroke={palette.guide}
                 strokeWidth={1}
                 dash={[4, 4]}
                 listening={false}
@@ -412,98 +575,26 @@ export function PageCanvas() {
             <Group listening={false}>
               <Line
                 points={[0, paginationMeta.breakY, page.width, paginationMeta.breakY]}
-                stroke="#0f766e"
+                stroke={palette.breakLine}
                 strokeWidth={2}
                 dash={[8, 6]}
               />
               <Rect
                 x={8}
                 y={paginationMeta.breakY - 22}
-                width={220}
+                width={360}
                 height={18}
-                fill="#ccfbf1"
+                fill={palette.breakBadge}
                 cornerRadius={4}
               />
               <Text
                 x={12}
                 y={paginationMeta.breakY - 19}
-                text={`Page break · ~${paginationMeta.rowsFirst} rows on page 1`}
+                text={`Page break · ~${paginationMeta.rowsFirst} rows on page 1 · bottom on page ${paginationMeta.bottomPage}`}
                 fontSize={11}
-                fill="#0f766e"
+                fill={palette.breakLine}
                 fontStyle="bold"
               />
-            </Group>
-          )}
-
-          {/* Continuation page preview (design hint when pagination is on) */}
-          {paginationMeta && paginatingTable && (
-            <Group y={page.height + 40} listening={false}>
-              <Rect
-                x={4}
-                y={4}
-                width={page.width}
-                height={Math.min(page.height, 420)}
-                fill="rgba(0,0,0,0.06)"
-              />
-              <Rect
-                width={page.width}
-                height={Math.min(page.height, 420)}
-                fill={bgFill}
-                shadowColor="rgba(0,0,0,0.12)"
-                shadowBlur={16}
-                shadowOffsetY={3}
-              />
-              <Text
-                x={24}
-                y={24}
-                text="Continuation page (when rows overflow)"
-                fontSize={16}
-                fontStyle="bold"
-                fill="#334155"
-              />
-              <Text
-                x={24}
-                y={50}
-                width={page.width - 48}
-                text={
-                  paginationMeta.repeatHeader
-                    ? `Page header + footer on every page · table header repeats · ~${paginationMeta.rowsFirst} rows page 1 · totals/signature only after last row`
-                    : `Page header + footer every page · ~${paginationMeta.rowsFirst} rows page 1 · totals/signature after last row`
-                }
-                fontSize={13}
-                fill="#64748b"
-              />
-              <Group x={paginatingTable.x} y={90}>
-                <Rect
-                  width={paginatingTable.width}
-                  height={paginatingTable.styles.rowHeight ?? 36}
-                  fill={paginatingTable.styles.headerBackgroundColor ?? '#111827'}
-                />
-                <Text
-                  x={8}
-                  y={10}
-                  text={paginationMeta.repeatHeader ? 'Header (repeated on each page)' : 'Header'}
-                  fill={paginatingTable.styles.headerTextColor ?? '#fff'}
-                  fontSize={12}
-                  fontStyle="bold"
-                />
-                {[0, 1, 2].map((i) => (
-                  <Group key={i} y={(paginatingTable.styles.rowHeight ?? 36) * (1 + i)}>
-                    <Rect
-                      width={paginatingTable.width}
-                      height={paginatingTable.styles.rowHeight ?? 36}
-                      fill={
-                        i % 2
-                          ? (paginatingTable.styles.alternateRowColor ?? '#f9fafb')
-                          : '#fff'
-                      }
-                      stroke={paginatingTable.styles.borderColor ?? '#e5e7eb'}
-                      strokeWidth={1}
-                    />
-                    <Text x={8} y={10} text="…continued rows" fontSize={12} fill="#6b7280" />
-                  </Group>
-                ))}
-              </Group>
             </Group>
           )}
 
@@ -518,6 +609,33 @@ export function PageCanvas() {
           />
         </Layer>
       </Stage>
+
+      <div className="canvas-focus-pill">
+        <span
+          className="canvas-focus-label"
+          style={{
+            ['--section-accent' as string]: (() => {
+              const sec = sections.find((s) => s.id === activeSection);
+              return sec ? getSectionAccent(sec.id, sec.accent, resolvedTheme) : undefined;
+            })(),
+          }}
+        >
+          {demoMode
+            ? `Dummy data · All sections`
+            : focusMode
+              ? `Focus: ${sections.find((s) => s.id === activeSection)?.label ?? activeSection}`
+              : 'All sections'}
+        </span>
+        <button
+          type="button"
+          disabled={!!demoMode}
+          title={demoMode ? 'Clear dummy data to focus a section' : undefined}
+          onClick={() => dispatch(setFocusMode(!focusMode))}
+        >
+          {demoMode ? 'Focus paused' : focusMode ? 'Show all' : 'Focus section'}
+        </button>
+      </div>
+      <PageFlowPreview />
     </div>
   );
 }

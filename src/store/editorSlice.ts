@@ -2,20 +2,44 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { current, isDraft } from 'immer';
 import type {
   BackgroundSettings,
+  DemoLength,
   EditorElement,
   EditorSnapshot,
   GuideLine,
   LeftPanelTab,
   PageSettings,
   PaperSize,
+  SafeAreaSettings,
+  SectionConfig,
+  SectionContinuationOptions,
   SectionId,
+  ThemeMode,
 } from '../types';
+import {
+  createDefaultSections,
+  DEFAULT_SAFE_AREA,
+  normalizeElementSections,
+  normalizeSectionId,
+  normalizeSections,
+} from '../architecture/sections';
 import { PAPER_SIZES } from '../utils/pageSizes';
-import { cloneElements, createElementFromType, createId } from '../utils/elements';
+import {
+  cloneElements,
+  createElementFromType,
+  createId,
+  normalizeAutoHeight,
+} from '../utils/elements';
 import pdfTemplate from '../data/pdf-template.json';
 import pageSettingsData from '../data/page-settings.json';
 
 const MAX_HISTORY = 50;
+export const THEME_STORAGE_KEY = 'template-editor:theme';
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'system';
+  const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+  return saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'system';
+}
 
 /** Clone plain data out of Immer drafts (structuredClone cannot clone proxies). */
 function deepClone<T>(value: T): T {
@@ -27,11 +51,13 @@ function snapshotFrom(state: {
   elements: EditorElement[];
   background: BackgroundSettings;
   page: PageSettings;
+  sections: SectionConfig[];
 }): EditorSnapshot {
   return {
     elements: deepClone(state.elements),
     background: deepClone(state.background),
     page: deepClone(state.page),
+    sections: deepClone(state.sections),
   };
 }
 
@@ -39,6 +65,8 @@ export interface EditorState {
   page: PageSettings;
   background: BackgroundSettings;
   elements: EditorElement[];
+  /** Configurable four-section registry (page / start / table / bottom). */
+  sections: SectionConfig[];
   selection: string[];
   clipboard: EditorElement[];
   history: EditorSnapshot[];
@@ -47,9 +75,15 @@ export interface EditorState {
   pan: { x: number; y: number };
   leftPanel: LeftPanelTab;
   activeSection: SectionId;
+  /** Section focus dims other sections; off by default so colours stay true. */
+  focusMode: boolean;
   guides: GuideLine[];
   previewMode: boolean;
   generatedHtml: string;
+  /** Editor UI theme only — never exported into the template. */
+  theme: ThemeMode;
+  /** Dummy-data preview length; `null` means no dummy data. */
+  demoMode: DemoLength | null;
 }
 
 const initialPage: PageSettings = {
@@ -59,6 +93,7 @@ const initialPage: PageSettings = {
   unit: pageSettingsData.unit as PageSettings['unit'],
   orientation: pageSettingsData.orientation as PageSettings['orientation'],
   margin: pageSettingsData.margin,
+  safeArea: { ...DEFAULT_SAFE_AREA },
   showGrid: pageSettingsData.showGrid,
   showRulers: pageSettingsData.showRulers,
   snapToGrid: pageSettingsData.snapToGrid,
@@ -69,7 +104,8 @@ const initialPage: PageSettings = {
 const initialState: EditorState = {
   page: initialPage,
   background: pdfTemplate.background as BackgroundSettings,
-  elements: pdfTemplate.elements as EditorElement[],
+  elements: normalizeAutoHeight(normalizeElementSections(pdfTemplate.elements as EditorElement[])),
+  sections: createDefaultSections(),
   selection: [],
   clipboard: [],
   history: [],
@@ -78,15 +114,40 @@ const initialState: EditorState = {
   pan: { x: 0, y: 0 },
   leftPanel: 'sections',
   activeSection: 'start',
+  focusMode: false,
   guides: [],
   previewMode: false,
   generatedHtml: '',
+  theme: readInitialTheme(),
+  demoMode: null,
 };
 
 function pushHistory(state: EditorState) {
   state.history.push(snapshotFrom(state));
   if (state.history.length > MAX_HISTORY) state.history.shift();
   state.future = [];
+}
+
+/** Keep legacy table flags in sync so older JSON consumers still see the option. */
+function mirrorContinuationToTables(state: EditorState, options: SectionContinuationOptions) {
+  for (const el of state.elements) {
+    if (el.type !== 'table') continue;
+    el.paginate = options.enabled;
+    el.repeatHeader = options.repeatHeader;
+    el.paginationTopReserve = options.topReserve;
+    el.paginationBottomReserve = options.bottomReserve;
+  }
+}
+
+function continuationFromTable(elements: EditorElement[]): Partial<SectionContinuationOptions> {
+  const table = elements.find((e) => e.type === 'table');
+  if (!table) return {};
+  return {
+    enabled: table.paginate ?? true,
+    repeatHeader: table.repeatHeader ?? true,
+    topReserve: table.paginationTopReserve ?? 40,
+    bottomReserve: table.paginationBottomReserve ?? 40,
+  };
 }
 
 const editorSlice = createSlice({
@@ -98,6 +159,65 @@ const editorSlice = createSlice({
     },
     setActiveSection(state, action: PayloadAction<SectionId>) {
       state.activeSection = action.payload;
+      state.focusMode = true;
+    },
+    setFocusMode(state, action: PayloadAction<boolean>) {
+      state.focusMode = action.payload;
+    },
+    setTheme(state, action: PayloadAction<ThemeMode>) {
+      state.theme = action.payload;
+    },
+    setDemoMode(state, action: PayloadAction<DemoLength | null>) {
+      state.demoMode = action.payload;
+      // Dummy data is a whole-template preview — never dim sections while it is on.
+      if (action.payload) state.focusMode = false;
+    },
+    updateSection(
+      state,
+      action: PayloadAction<{ id: SectionId; changes: Partial<SectionConfig> }>,
+    ) {
+      const section = state.sections.find((s) => s.id === action.payload.id);
+      if (!section) return;
+      pushHistory(state);
+      Object.assign(section, action.payload.changes, { id: section.id });
+    },
+    toggleSection(state, action: PayloadAction<SectionId>) {
+      const section = state.sections.find((s) => s.id === action.payload);
+      if (!section) return;
+      pushHistory(state);
+      section.enabled = !section.enabled;
+    },
+    reorderSections(state, action: PayloadAction<SectionId[]>) {
+      pushHistory(state);
+      const rank = new Map(action.payload.map((id, i) => [id, i]));
+      for (const section of state.sections) {
+        if (section.id !== 'page') {
+          section.order = 10 * ((rank.get(section.id) ?? 0) + 1);
+        }
+      }
+      state.sections.sort((a, b) => a.order - b.order);
+    },
+    setContinuationOption(
+      state,
+      action: PayloadAction<Partial<SectionContinuationOptions>>,
+    ) {
+      const table = state.sections.find((s) => s.id === 'table');
+      if (!table) return;
+      pushHistory(state);
+      Object.assign(table.continuation, action.payload);
+      mirrorContinuationToTables(state, table.continuation);
+    },
+    moveElementsToSection(
+      state,
+      action: PayloadAction<{ ids: string[]; section: SectionId }>,
+    ) {
+      if (!action.payload.ids.length) return;
+      pushHistory(state);
+      for (const el of state.elements) {
+        if (action.payload.ids.includes(el.id)) {
+          el.section = normalizeSectionId(action.payload.section) ?? action.payload.section;
+        }
+      }
     },
     setZoom(state, action: PayloadAction<number>) {
       state.zoom = Math.min(3, Math.max(0.25, action.payload));
@@ -117,6 +237,10 @@ const editorSlice = createSlice({
     updatePageSettings(state, action: PayloadAction<Partial<PageSettings>>) {
       pushHistory(state);
       Object.assign(state.page, action.payload);
+    },
+    setSafeArea(state, action: PayloadAction<Partial<SafeAreaSettings>>) {
+      pushHistory(state);
+      Object.assign(state.page.safeArea, action.payload);
     },
     setPaperSize(state, action: PayloadAction<PaperSize>) {
       pushHistory(state);
@@ -169,7 +293,7 @@ const editorSlice = createSlice({
       if (!action.payload.overrides?.y) {
         if (section === 'page') {
           el.y = el.type === 'footer' ? state.page.height - 40 : 12;
-        } else if (section === 'end') {
+        } else if (section === 'bottom') {
           const table = state.elements.find((e) => e.type === 'table');
           el.y = table ? table.y + table.height + 24 : 480;
         } else if (section === 'table' && el.type === 'table') {
@@ -348,6 +472,7 @@ const editorSlice = createSlice({
       state.elements = prev.elements;
       state.background = prev.background;
       state.page = prev.page;
+      state.sections = prev.sections;
       state.selection = [];
     },
     redo(state) {
@@ -358,6 +483,7 @@ const editorSlice = createSlice({
       state.elements = next.elements;
       state.background = next.background;
       state.page = next.page;
+      state.sections = next.sections;
       state.selection = [];
     },
     loadTemplate(
@@ -366,12 +492,26 @@ const editorSlice = createSlice({
         elements: EditorElement[];
         background: BackgroundSettings;
         page?: Partial<PageSettings>;
+        sections?: SectionConfig[];
       }>,
     ) {
       pushHistory(state);
-      state.elements = action.payload.elements;
+      state.elements = normalizeAutoHeight(normalizeElementSections(action.payload.elements));
       state.background = action.payload.background;
+      state.sections = normalizeSections(action.payload.sections);
+      if (!action.payload.sections) {
+        // Legacy template: take continuation settings from the first table.
+        const tableSection = state.sections.find((s) => s.id === 'table');
+        if (tableSection) {
+          Object.assign(tableSection.continuation, continuationFromTable(state.elements));
+        }
+      }
       if (action.payload.page) Object.assign(state.page, action.payload.page);
+      // Legacy templates have no safe area; always provide a complete one.
+      state.page.safeArea = {
+        ...DEFAULT_SAFE_AREA,
+        ...(action.payload.page?.safeArea ?? {}),
+      };
       state.selection = [];
     },
     saveSnapshot(state) {
@@ -384,12 +524,21 @@ const editorSlice = createSlice({
 export const {
   setLeftPanel,
   setActiveSection,
+  setFocusMode,
+  setTheme,
+  setDemoMode,
+  updateSection,
+  toggleSection,
+  reorderSections,
+  setContinuationOption,
+  moveElementsToSection,
   setZoom,
   setPan,
   setGuides,
   setPreviewMode,
   setGeneratedHtml,
   updatePageSettings,
+  setSafeArea,
   setPaperSize,
   setOrientation,
   updateBackground,

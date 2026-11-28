@@ -5,15 +5,22 @@ import {
   ZoomIn,
   ZoomOut,
   Eye,
+  FileText,
   Code2,
   Download,
   Grid3x3,
   Ruler,
   Magnet,
+  Sun,
+  Moon,
+  Monitor,
+  Braces,
 } from 'lucide-react';
-import { useAppDispatch, useAppSelector } from '../../hooks';
+import { useAppDispatch, useAppSelector, useResolvedTheme } from '../../hooks';
 import {
   redo,
+  setDemoMode,
+  setTheme,
   setGeneratedHtml,
   setOrientation,
   setPaperSize,
@@ -27,24 +34,42 @@ import type { PaperSize } from '../../types';
 import { generateHandlebarsHtml, exportTemplateJson } from '../../renderer';
 import { downloadTextFile } from '../../utils/elements';
 import { GenerateModal } from './GenerateModal';
+import { HtmlPreviewModal } from './HtmlPreviewModal';
 
 export function Toolbar() {
   const dispatch = useAppDispatch();
-  const { page, background, elements, zoom, previewMode, history, future } = useAppSelector(
-    (s) => s.editor,
-  );
+  const {
+    page,
+    background,
+    elements,
+    sections,
+    zoom,
+    previewMode,
+    history,
+    future,
+    theme,
+    demoMode,
+  } = useAppSelector((s) => s.editor);
+  const resolvedTheme = useResolvedTheme();
   const [showGenerate, setShowGenerate] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const [html, setHtml] = useState('');
 
+  const demoOrder = [null, 'short', 'medium', 'long'] as const;
+  const cycleDemo = () => {
+    const next = demoOrder[(demoOrder.indexOf(demoMode) + 1) % demoOrder.length];
+    dispatch(setDemoMode(next));
+  };
+
   const onGenerate = () => {
-    const result = generateHandlebarsHtml(elements, page, background);
+    const result = generateHandlebarsHtml(elements, page, background, sections);
     setHtml(result);
     dispatch(setGeneratedHtml(result));
     setShowGenerate(true);
   };
 
   const onDownloadJson = () => {
-    const json = exportTemplateJson(elements, page, background);
+    const json = exportTemplateJson(elements, page, background, sections);
     downloadTextFile('pdf-template.json', json, 'application/json');
   };
 
@@ -155,9 +180,49 @@ export function Toolbar() {
           >
             <Eye size={16} />
           </button>
+          <button
+            title={`Fill template with dummy data — currently ${demoMode ?? 'off'}. Click to cycle short → medium → long → off.`}
+            className={demoMode ? 'active demo-toggle' : 'demo-toggle'}
+            onClick={cycleDemo}
+          >
+            <Braces size={16} />
+            <span className="demo-label">{demoMode ? demoMode : 'Dummy'}</span>
+          </button>
+        </div>
+
+        <div className="toolbar-group theme-group" title={`Theme: ${theme} (resolved: ${resolvedTheme})`}>
+          <button
+            title="Light theme"
+            className={theme === 'light' ? 'active theme-toggle' : 'theme-toggle'}
+            onClick={() => dispatch(setTheme('light'))}
+          >
+            <Sun size={16} />
+          </button>
+          <button
+            title="Dark theme"
+            className={theme === 'dark' ? 'active theme-toggle' : 'theme-toggle'}
+            onClick={() => dispatch(setTheme('dark'))}
+          >
+            <Moon size={16} />
+          </button>
+          <button
+            title="System theme"
+            className={theme === 'system' ? 'active theme-toggle' : 'theme-toggle'}
+            onClick={() => dispatch(setTheme('system'))}
+          >
+            <Monitor size={16} />
+          </button>
         </div>
 
         <div className="toolbar-group toolbar-end">
+          <button
+            className="btn-secondary"
+            onClick={() => setShowPreview(true)}
+            title="Preview rendered pages with the selected dummy data"
+          >
+            <FileText size={16} />
+            HTML Preview
+          </button>
           <button className="btn-secondary" onClick={onDownloadJson} title="Download JSON">
             <Download size={16} />
             JSON
@@ -172,6 +237,7 @@ export function Toolbar() {
       {showGenerate && (
         <GenerateModal html={html} onClose={() => setShowGenerate(false)} />
       )}
+      {showPreview && <HtmlPreviewModal onClose={() => setShowPreview(false)} />}
     </>
   );
 }

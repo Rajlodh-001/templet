@@ -15,8 +15,40 @@ export type ElementType =
   | 'variable'
   | 'signature';
 
-/** Bill section: start | table | end | page (repeating chrome). */
-export type SectionId = 'start' | 'table' | 'end' | 'page';
+/** The four document sections. `end` is a legacy alias of `bottom`. */
+export type SectionId = 'page' | 'start' | 'table' | 'bottom';
+
+export type SectionPrintRule = 'once' | 'everyPage' | 'flow' | 'afterFlow';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+/** Dummy-data length used by the "fill with content" preview button. */
+export type DemoLength = 'short' | 'medium' | 'long';
+
+/** Options controlling how the table section continues onto later pages. */
+export interface SectionContinuationOptions {
+  enabled: boolean;
+  repeatHeader: boolean;
+  /** Extra space at the top of a continuation page. */
+  topReserve: number;
+  /** Extra space reserved at the bottom of every page. */
+  bottomReserve: number;
+}
+
+/** Configurable definition of one of the four document sections. */
+export interface SectionConfig {
+  id: SectionId;
+  label: string;
+  shortLabel: string;
+  description: string;
+  /** Flow order for body sections (page chrome is always first). */
+  order: number;
+  enabled: boolean;
+  printRule: SectionPrintRule;
+  repeats: boolean;
+  accent: string;
+  continuation: SectionContinuationOptions;
+}
 
 export interface ElementStyles {
   fill?: string;
@@ -43,10 +75,17 @@ export interface ElementStyles {
   objectFit?: 'contain' | 'cover' | 'fill';
 }
 
+/** How a table cell is rendered in canvas, HTML export and preview. */
+export type TableColumnType = 'text' | 'number' | 'currency' | 'percent' | 'checkbox';
+
 export interface TableColumn {
+  /** Unique column id, also the Handlebars path inside each row. */
   key: string;
   label: string;
   width: number;
+  type?: TableColumnType;
+  /** Optional data path when the column key differs from the data field. */
+  dataKey?: string;
 }
 
 export interface EditorElement {
@@ -86,6 +125,8 @@ export interface EditorElement {
   paginate?: boolean;
   /** Repeat table header on each printed page (default true). */
   repeatHeader?: boolean;
+  /** Height follows content while width stays fixed (default true for text/table). */
+  autoHeight?: boolean;
   /** Extra space reserved at the bottom of each page when calculating fit. */
   paginationBottomReserve?: number;
   /** Top inset on continuation pages when calculating fit. */
@@ -101,6 +142,14 @@ export type PaperSize =
   | 'Thermal58'
   | 'Custom';
 
+/** Keeps Start / Table / Bottom away from page edges and the header/footer bands. */
+export interface SafeAreaSettings {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface PageSettings {
   paperSize: PaperSize;
   width: number;
@@ -108,6 +157,8 @@ export interface PageSettings {
   unit: 'px' | 'mm' | 'in';
   orientation: 'portrait' | 'landscape';
   margin: { top: number; right: number; bottom: number; left: number };
+  /** Extra inset applied only to the body sections (never to page chrome). */
+  safeArea: SafeAreaSettings;
   showGrid: boolean;
   showRulers: boolean;
   snapToGrid: boolean;
